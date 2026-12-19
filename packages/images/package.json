@@ -1,6 +1,6 @@
 {
   "name": "@stati/images",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "Responsive AVIF/WebP images and generated Open Graph images for Stati",
   "type": "module",
   "main": "./dist/index.js",
@@ -52,6 +52,6 @@
     "sharp": "^0.35.4"
   },
   "devDependencies": {
-    "@stati/core": "^2.11.12"
+    "@stati/core": "^2.11.13"
   }
 }
