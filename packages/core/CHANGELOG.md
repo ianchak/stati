@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.14
+
+### Patch Changes
+
+- 7d67414: Update markdown-it to 15.1.0, including HTML parsing and reference expansion security fixes.
+
 ## 2.11.13
 
 ### Patch Changes
