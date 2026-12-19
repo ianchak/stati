@@ -1,5 +1,13 @@
 # @stati/images
 
+## 1.1.3
+
+### Patch Changes
+
+- d7f27f7: bump ws from 8.22.0 to 8.23.2
+
+  Bumps [ws](https://github.com/websockets/ws) from 8.22.0 to 8.23.2.
+
 ## 1.1.2
 
 ### Patch Changes
