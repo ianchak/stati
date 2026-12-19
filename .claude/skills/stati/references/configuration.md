@@ -208,9 +208,18 @@ blocks loads eagerly with `fetchpriority="high"` (`images.eagerFirst: false` tur
 that off).
 
 - `/images/a.jpg` resolves from `public/`; `./a.jpg` resolves next to the page's
-  Markdown file and is copied to `/_img/{name}-{hash}.{ext}`.
-- Left as authored: remote URLs, `data:` URIs, SVG and other formats, paths ending
-  in `?raw` (the suffix is removed), and raw `<img>` HTML. Missing files warn.
+  Markdown file and is copied to `/_img/{name}-{hash}.{ext}`. Co-located files
+  Stati cannot size (SVG, ICO, BMP, TIFF, APNG, JXL, HEIC and HEIF, or an
+  image marked `?raw`) are copied there too, with no `width` or `height`; as
+  Markdown images they also get no loading attributes. A `#fragment` is kept.
+  Non-image files are never copied, even with `?raw`; paths resolving outside
+  the source directory or to non-image files are left as authored.
+- Left as authored: remote URLs, `data:` URIs, SVG and other formats under
+  `public/`, `public/` paths ending in `?raw` (the suffix is removed), and raw
+  `<img>` HTML. Missing files warn.
+- An authored `width` or `height` (the `attrs` plugin) is kept; when only one is
+  set, the other is scaled to the image's proportions, or left out for a value
+  such as `50%`.
 - The site CSS needs `img { max-width: 100%; height: auto; }`, or sized images
   stretch when narrowed. The starters have it.
 - `images: false` turns all of this off.
@@ -289,7 +298,7 @@ runs Tailwind once after the last page renders, minified, and writes
   otherwise, and when the input or the Tailwind CLI is missing, before rendering.
 - Pages without a `<link rel="stylesheet">` to the output get one before
   `</head>` (a preload or an alternate stylesheet doesn't count); turn that off
-  with `css.autoInject: false`. `stati.assets.stylesheetPaths` holds the path;
+  with `css.autoInject: false`. `stati.assets.stylesheetPaths` holds the path first;
   print it unchanged, because a hashed build writes the final name into the page
   after rendering. If Tailwind fails, the previous pages stay as they were.
 - A file in `public/` at the Tailwind output's path is never copied, in dev or in
@@ -362,6 +371,15 @@ typescript: {
   copy of the same scripts without verifying the injector's deduplication.
 - For manual placement set `typescript.autoInject: false`, then emit guarded
   `bundlePaths` as `<script type="module" src="<%= path %>"></script>`.
+- An entry can `import './blog.css'`. esbuild writes one stylesheet per bundle
+  next to its script, `_assets/<bundleName>-[hash].css` (`<bundleName>.css` in
+  dev). Pages that get the bundle link it before `</head>` under
+  `typescript.autoInject`, after the Tailwind link, and
+  `stati.assets.stylesheetPaths` lists it after the Tailwind path. A CSS-only
+  edit renames it and re-renders those pages; production deletes old copies.
+- esbuild resolves `url()`s in that CSS as files on disk: a site path such as
+  `url(/fonts/a.woff2)` (not found) or a font or image such as `url(./bg.png)`
+  (no loader) fails the bundle. Keep such CSS in `public/`, linked from the layout.
 - Bundling is not type checking. Run the site's `typecheck` script when one exists.
 - Browser scripts must handle missing DOM elements on pages sharing a global
   bundle. Use progressive enhancement; readable content and links should work

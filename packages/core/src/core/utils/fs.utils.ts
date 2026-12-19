@@ -1,5 +1,5 @@
 import fse from 'fs-extra';
-import { readFileSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, statSync, readdirSync, realpathSync } from 'node:fs';
 import type { WriteFileOptions, Stats } from 'node:fs';
 import { join, relative } from 'node:path';
 const {
@@ -114,6 +114,19 @@ export async function lstat(filePath: string): Promise<fse.Stats> {
  */
 export async function realpath(filePath: string): Promise<string> {
   return wrapFsOperation('resolve', fseRealpath(filePath), filePath);
+}
+
+/** Resolves a real path synchronously; missing paths return null. */
+export function realpathSyncOrNull(filePath: string): string | null {
+  try {
+    return realpathSync.native(filePath);
+  } catch (error) {
+    const nodeError = error as NodeError;
+    if (nodeError.code === 'ENOENT' || nodeError.code === 'ENOTDIR') {
+      return null;
+    }
+    throw new Error(`Failed to resolve ${filePath}: ${nodeError.message}`, { cause: error });
+  }
 }
 
 /**

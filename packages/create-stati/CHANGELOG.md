@@ -1,5 +1,21 @@
 # create-stati
 
+## 2.7.6
+
+### Patch Changes
+
+- 302c603: bump minimatch, eslint, @typescript-eslint/eslint-plugin and @typescript-eslint/parser
+
+  Bumps [minimatch](https://github.com/isaacs/minimatch) to 11.0.19 and updates ancestor dependencies [minimatch](https://github.com/isaacs/minimatch), [eslint](https://github.com/eslint/eslint), [@typescript-eslint/eslint-plugin](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/eslint-plugin) and [@typescript-eslint/parser](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/parser). These dependencies need to be updated together.
+
+## 2.7.5
+
+### Patch Changes
+
+- d7f27f7: bump ws from 8.22.0 to 8.23.2
+
+  Bumps [ws](https://github.com/websockets/ws) from 8.22.0 to 8.23.2.
+
 ## 2.7.4
 
 ### Patch Changes

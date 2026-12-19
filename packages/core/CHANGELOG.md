@@ -1,5 +1,39 @@
 # @stati/core
 
+## 2.11.17
+
+### Patch Changes
+
+- 302c603: bump minimatch, eslint, @typescript-eslint/eslint-plugin and @typescript-eslint/parser
+
+  Bumps [minimatch](https://github.com/isaacs/minimatch) to 11.0.19 and updates ancestor dependencies [minimatch](https://github.com/isaacs/minimatch), [eslint](https://github.com/eslint/eslint), [@typescript-eslint/eslint-plugin](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/eslint-plugin) and [@typescript-eslint/parser](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/parser). These dependencies need to be updated together.
+
+## 2.11.16
+
+### Patch Changes
+
+- b6c1cb2: link and prune CSS that TypeScript bundles import
+
+## 2.11.15
+
+### Patch Changes
+
+- 54bb0df: publish co-located files Stati can't size and scale lone sizes
+
+## 2.11.14
+
+### Patch Changes
+
+- 7d67414: Update markdown-it to 15.1.0, including HTML parsing and reference expansion security fixes.
+
+## 2.11.13
+
+### Patch Changes
+
+- d7f27f7: bump ws from 8.22.0 to 8.23.2
+
+  Bumps [ws](https://github.com/websockets/ws) from 8.22.0 to 8.23.2.
+
 ## 2.11.12
 
 ### Patch Changes

@@ -15,6 +15,7 @@ export {
   stat,
   lstat,
   realpath,
+  realpathSyncOrNull,
   readFileBuffer,
   readFileBufferSync,
   statSyncOrNull,
@@ -148,6 +149,7 @@ export type { UrlPatternOptions, UrlPatternMatcher } from './glob-patterns.utils
 // Bundle matching utilities
 export {
   matchBundlesForPage,
+  getBundlesForPage,
   getBundlePathsForPage,
   reportInvalidBundlePatterns,
   validateUniqueBundleNames,
@@ -172,6 +174,7 @@ export {
 export type {
   CompileOptions,
   WatchOptions,
+  TypeScriptRebuild,
   RemoveStaleBundlesOptions,
 } from './typescript.utils.js';
 
