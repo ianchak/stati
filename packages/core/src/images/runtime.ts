@@ -20,6 +20,7 @@ import {
   pathExists,
   readFile,
   readFileBuffer,
+  realpathSyncOrNull,
   remove,
   resolveAbsoluteUrl,
   writeFile,
@@ -60,7 +61,7 @@ import {
   seedSourceCache,
   type SourceInfo,
 } from './sources.js';
-import { resolveImageSource, type ImageResolveContext } from './resolve.js';
+import { isPublishableImagePath, resolveImageSource, type ImageResolveContext } from './resolve.js';
 import { planCopy, planVariants, type CopyPlan, type VariantPlan } from './plan.js';
 import { renderImg, renderResponsiveImage, type ImgMarkupOptions } from './markup.js';
 import { displayTemplatePath, inlineLocalImages, isOgImageExcluded, ogImageSlug } from './og.js';
@@ -68,7 +69,7 @@ import { displayTemplatePath, inlineLocalImages, isOgImageExcluded, ogImageSlug 
 /**
  * Bumped when the generated markup changes, so pages rendered by an older pipeline rebuild.
  */
-const IMAGE_PIPELINE_VERSION = 1;
+const IMAGE_PIPELINE_VERSION = 2;
 
 /** Host names that cannot appear in an absolute og:image URL. */
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '[::1]']);
@@ -147,6 +148,35 @@ function toPosix(path: string): string {
 
 function sha256(input: string | Buffer): string {
   return createHash('sha256').update(input).digest('hex');
+}
+
+/**
+ * The `width` and `height` an image prints: the authored ones, the intrinsic size when neither
+ * is set, and, when only one is set, the other one scaled to the image's aspect ratio. The
+ * other one is left out when the authored value is not a number of pixels, such as `50%`.
+ */
+function displaySize(
+  width: number | string | undefined,
+  height: number | string | undefined,
+  intrinsic: { width: number; height: number },
+): Pick<ImgMarkupOptions, 'width' | 'height'> {
+  if (width === undefined && height === undefined) {
+    return { width: intrinsic.width, height: intrinsic.height };
+  }
+  if (width !== undefined && height !== undefined) {
+    return { width, height };
+  }
+  if (width !== undefined) {
+    return { width, height: scaleDimension(width, intrinsic.height / intrinsic.width) };
+  }
+  return { width: scaleDimension(height!, intrinsic.width / intrinsic.height), height };
+}
+
+function scaleDimension(value: number | string, ratio: number): number | undefined {
+  const pixels =
+    typeof value === 'number' ? value : /^\s*\d+(?:\.\d+)?\s*$/.test(value) ? Number(value) : NaN;
+  if (!Number.isFinite(pixels) || pixels <= 0) return undefined;
+  return Math.max(1, Math.round(pixels * ratio));
 }
 
 /**
@@ -291,17 +321,52 @@ export class PageImages {
     }
 
     const filePath = resolved.filePath;
-    this.assetDeps.add(toPosix(filePath));
-    const info = this.runtime.inspect(filePath);
     const shownPath = toPosix(relative(process.cwd(), filePath));
-    if (!info) {
+    let sourcePath: string | null = filePath;
+    if (resolved.kind !== 'static') {
+      // A lexical path can be inside srcDir but follow a symlink outside it, or to a
+      // non-image source file. Resolve both the root and the file before reading bytes.
+      let realRoot: string | null;
+      try {
+        realRoot = realpathSyncOrNull(this.context.srcDir);
+        sourcePath = realpathSyncOrNull(filePath);
+      } catch {
+        return this.unsafeImage(filePath, shownPath, asWritten);
+      }
+      if (
+        sourcePath &&
+        (!realRoot ||
+          !isPathWithinDirectory(realRoot, sourcePath) ||
+          !isPublishableImagePath(sourcePath))
+      ) {
+        return this.unsafeImage(filePath, shownPath, asWritten);
+      }
+    }
+    this.assetDeps.add(toPosix(filePath));
+    // Use the checked path, not the symlink, for reading and copying. Missing paths
+    // remain dependencies so creating the file continues to invalidate the page.
+    const info = sourcePath ? this.runtime.inspect(sourcePath) : null;
+    if (!info || !sourcePath) {
       this.runtime.warnOnce(
         `missing:${filePath}`,
         `Image not found: ${shownPath} (used by ${this.page.url}). It is left as written.`,
       );
       return { src: asWritten };
     }
+    // The source directory is not published, so files next to the page are copied as they are.
+    // The fragment stays: it can pick a view or symbol out of an SVG.
+    if (resolved.kind === 'asset') {
+      const copyUrl = this.publishCopy(planCopy(filePath, info.hash, null, basePath), sourcePath);
+      return { src: `${copyUrl}${/#.*$/.exec(resolved.src)?.[0] ?? ''}` };
+    }
     if (!info.probe) {
+      if (resolved.kind === 'colocated') {
+        this.runtime.warnOnce(
+          `unreadable:${filePath}`,
+          `Could not read the dimensions of ${shownPath}. It is published without them.`,
+        );
+        return { src: this.publishCopy(planCopy(filePath, info.hash, null, basePath), sourcePath) };
+      }
       this.runtime.warnOnce(
         `unreadable:${filePath}`,
         `Could not read the dimensions of ${shownPath}. It is left as written.`,
@@ -312,8 +377,7 @@ export class PageImages {
     const probe = info.probe;
     const base: ImgMarkupOptions = {
       ...options,
-      width: options.width ?? probe.width,
-      height: options.height ?? probe.height,
+      ...displaySize(options.width, options.height, probe),
     };
 
     let tier1Src = asWritten;
@@ -337,24 +401,42 @@ export class PageImages {
         basePath,
       });
       const markup = renderResponsiveImage(plan, base, options.sizes ?? responsive.sizes);
-      this.runtime.registerJob(this.runtime.variantJob(plan, filePath));
+      this.runtime.registerJob(this.runtime.variantJob(plan, sourcePath));
       this.uses.push({
         jobKey: plan.key,
         outputs: plan.outputs.map((output) => output.relPath),
         marker: plan.fallback.src,
         markup,
         fallbackMarkup: tier1Markup,
-        ...(copy && { fallbackCopy: this.runtime.copyJob(copy, filePath) }),
+        ...(copy && { fallbackCopy: this.runtime.copyJob(copy, sourcePath) }),
       });
       return { html: markup };
     }
 
     if (copy) {
-      const job = this.runtime.copyJob(copy, filePath);
-      this.runtime.registerJob(job);
-      this.uses.push({ jobKey: job.key, outputs: [copy.relPath], marker: copy.url });
+      this.publishCopy(copy, sourcePath);
     }
     return { html: tier1Markup };
+  }
+
+  private unsafeImage(filePath: string, shownPath: string, src: string): { src: string } {
+    this.runtime.warnOnce(
+      `unsafe-image:${filePath}`,
+      `Image path is not a permitted source image: ${shownPath}. It is left as written.`,
+    );
+    return { src };
+  }
+
+  /**
+   * Registers the copy of a co-located file, made once the written page references it.
+   *
+   * @returns The copy's URL
+   */
+  private publishCopy(copy: CopyPlan, filePath: string): string {
+    const job = this.runtime.copyJob(copy, filePath);
+    this.runtime.registerJob(job);
+    this.uses.push({ jobKey: job.key, outputs: [copy.relPath], marker: copy.url });
+    return copy.url;
   }
 
   /**

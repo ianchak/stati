@@ -31,6 +31,7 @@ import {
   copyFile,
   readFileBufferSync,
   statSyncOrNull,
+  realpathSyncOrNull,
   listFilesRecursiveSync,
 } from '../../src/core/utils/fs.utils.js';
 
@@ -369,18 +370,21 @@ describe('File System Utilities', () => {
 
       expect(readFileBufferSync(join(dir, 'a', 'b', 'c.png'))).toEqual(Buffer.from([1, 2, 3]));
       expect(statSyncOrNull(join(dir, 'a'))?.isDirectory()).toBe(true);
+      expect(realpathSyncOrNull(join(dir, 'a', 'b', 'c.png'))).toMatch(/[\\/]a[\\/]b[\\/]c\.png$/);
       expect(listFilesRecursiveSync(dir)).toEqual(['a/b/c.png']);
     });
 
     it('should return null or an empty list for missing paths', () => {
       expect(readFileBufferSync(join(dir, 'missing.png'))).toBeNull();
       expect(statSyncOrNull(join(dir, 'missing.png'))).toBeNull();
+      expect(realpathSyncOrNull(join(dir, 'missing.png'))).toBeNull();
       expect(listFilesRecursiveSync(join(dir, 'missing'))).toEqual([]);
     });
 
     it('should throw for errors other than a missing path', () => {
       expect(() => readFileBufferSync(dir)).toThrow(`Failed to read file ${dir}`);
       expect(() => statSyncOrNull('bad\0path')).toThrow('Failed to get stats for');
+      expect(() => realpathSyncOrNull('bad\0path')).toThrow('Failed to resolve');
       expect(() => listFilesRecursiveSync('bad\0path')).toThrow('Failed to read directory');
     });
   });

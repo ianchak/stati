@@ -15,6 +15,7 @@ export {
   stat,
   lstat,
   realpath,
+  realpathSyncOrNull,
   readFileBuffer,
   readFileBufferSync,
   statSyncOrNull,
