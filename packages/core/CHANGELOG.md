@@ -1,5 +1,19 @@
 # @stati/core
 
+## 2.11.14
+
+### Patch Changes
+
+- 7d67414: Update markdown-it to 15.1.0, including HTML parsing and reference expansion security fixes.
+
+## 2.11.13
+
+### Patch Changes
+
+- d7f27f7: bump ws from 8.22.0 to 8.23.2
+
+  Bumps [ws](https://github.com/websockets/ws) from 8.22.0 to 8.23.2.
+
 ## 2.11.12
 
 ### Patch Changes

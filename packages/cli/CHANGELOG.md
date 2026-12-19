@@ -1,5 +1,16 @@
 # @stati/cli
 
+## 2.4.5
+
+### Patch Changes
+
+- d7f27f7: bump ws from 8.22.0 to 8.23.2
+
+  Bumps [ws](https://github.com/websockets/ws) from 8.22.0 to 8.23.2.
+
+- Updated dependencies [d7f27f7]
+  - @stati/core@2.11.13
+
 ## 2.4.4
 
 ### Patch Changes
