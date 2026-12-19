@@ -3,8 +3,8 @@
    * The link preview card for each page. Stati uses it when images.og is on in
    * stati.config.js, which needs @stati/images, and turns it into a 1200 by 630 image.
    *
-   * Cards use inline styles in the CSS subset Satori supports: flexbox layout, no grid,
-   * no classes. Every element with more than one child needs display:flex. The fonts
+   * Cards use inline styles in the CSS subset Satori supports: flexbox and grid layout,
+   * no classes. Use explicit display:flex or display:grid for layouts. The fonts
    * come from images.og.fonts in stati.config.js; Inter 400 is always available.
    */
   const clamp = (value, max) => {

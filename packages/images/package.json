@@ -48,7 +48,7 @@
     "node": "^22.20.0 || >=24"
   },
   "dependencies": {
-    "satori": "^0.33.5",
+    "satori": "^0.67.1",
     "sharp": "^0.35.4"
   },
   "devDependencies": {
