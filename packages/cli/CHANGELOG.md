@@ -1,5 +1,16 @@
 # @stati/cli
 
+## 2.4.6
+
+### Patch Changes
+
+- 302c603: bump minimatch, eslint, @typescript-eslint/eslint-plugin and @typescript-eslint/parser
+
+  Bumps [minimatch](https://github.com/isaacs/minimatch) to 11.0.19 and updates ancestor dependencies [minimatch](https://github.com/isaacs/minimatch), [eslint](https://github.com/eslint/eslint), [@typescript-eslint/eslint-plugin](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/eslint-plugin) and [@typescript-eslint/parser](https://github.com/typescript-eslint/typescript-eslint/tree/HEAD/packages/parser). These dependencies need to be updated together.
+
+- Updated dependencies [302c603]
+  - @stati/core@2.11.17
+
 ## 2.4.5
 
 ### Patch Changes
