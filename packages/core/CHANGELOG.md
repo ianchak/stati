@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.15
+
+### Patch Changes
+
+- 54bb0df: publish co-located files Stati can't size and scale lone sizes
+
 ## 2.11.14
 
 ### Patch Changes
