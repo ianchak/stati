@@ -101,7 +101,7 @@ Each page gets `og:image`, its size and `twitter:image`, pointing to a card rend
 
 Without a template, pages use the built-in card: the site name, the section, the page title and description, and the page address. To design your own, add `og.eta` to your `site/` folder, or to a section folder such as `site/blog/` to give that section its own card. The nearest one wins. A good starting point is the built-in card, in [`templates/og.eta`](./templates/og.eta).
 
-Card templates receive the same `stati` object as layouts, without the page body, plus `stati.og` with the card's `width` and `height`. They use inline styles in the CSS subset Satori supports: flexbox layout, no grid, no classes or `<style>` blocks. Every element with more than one child needs `display:flex`.
+Card templates receive the same `stati` object as layouts, without the page body, plus `stati.og` with the card's `width` and `height`. They use inline styles in the CSS subset Satori supports: flexbox and grid layout, no classes or `<style>` blocks. Use explicit `display:flex` or `display:grid` for layouts; Satori implements only a subset of browser CSS.
 
 ### Fonts
 

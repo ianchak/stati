@@ -247,17 +247,41 @@ describe('renderOgImage', () => {
     expect(pixel(300, 200)).toEqual([255, 255, 255]);
   });
 
+  it('renders a two-column CSS grid in an Open Graph card', async () => {
+    const provider = await createImageProvider();
+    const defaults = await provider.loadOgDefaults!();
+    const filePath = join(dir, 'grid.png');
+    await provider.renderOgImage!({
+      html: '<div style="display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%"><div style="background-color:#ff0000"></div><div style="background-color:#0000ff"></div></div>',
+      width: 120,
+      height: 60,
+      format: 'png',
+      fonts: defaults.fonts,
+      filePath,
+      templatePath: 'site/og.eta',
+    });
+    const { data, info } = await sharp(filePath)
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    const pixel = (x: number, y: number) => [
+      ...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3),
+    ];
+    expect(pixel(30, 30)).toEqual([255, 0, 0]);
+    expect(pixel(90, 30)).toEqual([0, 0, 255]);
+  });
+
   it('names the template when Satori rejects its CSS', async () => {
     const provider = await createImageProvider();
     const defaults = await provider.loadOgDefaults!();
     await expect(
       provider.renderOgImage!({
-        html: '<div style="display:grid">x</div>',
+        html: '<div style="display:invalid">x</div>',
         width: 1200,
         height: 630,
         format: 'png',
         fonts: defaults.fonts,
-        filePath: join(dir, 'grid.png'),
+        filePath: join(dir, 'invalid.png'),
         templatePath: 'site/blog/og.eta',
       }),
     ).rejects.toThrow(/^site\/blog\/og\.eta could not be rendered: .*display/);
