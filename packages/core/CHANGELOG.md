@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.16
+
+### Patch Changes
+
+- b6c1cb2: link and prune CSS that TypeScript bundles import
+
 ## 2.11.15
 
 ### Patch Changes
