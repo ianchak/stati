@@ -56,12 +56,23 @@ describe('resolveImageSource', () => {
     });
   });
 
-  it.each(['../../../etc/a.svg', '#top', '?v=1', './%E0%A4%A.svg', './draft.md', '../layout.ETA'])(
-    'does not publish %j',
-    (src) => {
-      expect(resolveImageSource(src, context)).toMatchObject({ kind: 'skip' });
-    },
-  );
+  it.each([
+    '../../../etc/a.svg',
+    '#top',
+    '?v=1',
+    './%E0%A4%A.svg',
+    './draft.md',
+    '../layout.ETA',
+    './.env',
+    './private.json?raw',
+    './app.ts',
+    './secret.html',
+    './private.pem',
+    './download.pdf',
+    './README?raw',
+  ])('does not publish %j', (src) => {
+    expect(resolveImageSource(src, context)).toMatchObject({ kind: 'skip' });
+  });
 
   it.each([
     'https://cdn.example.com/a.jpg',

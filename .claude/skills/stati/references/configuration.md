@@ -209,9 +209,11 @@ that off).
 
 - `/images/a.jpg` resolves from `public/`; `./a.jpg` resolves next to the page's
   Markdown file and is copied to `/_img/{name}-{hash}.{ext}`. Co-located files
-  Stati can't size (SVG, ICO, anything marked `?raw`) are copied there too, with no
-  `width` or `height`; as Markdown images they also get no loading attributes. A
-  `#fragment` is kept. `.md` and `.eta` files are never copied.
+  Stati cannot size (SVG, ICO, BMP, TIFF, APNG, JXL, HEIC and HEIF, or an
+  image marked `?raw`) are copied there too, with no `width` or `height`; as
+  Markdown images they also get no loading attributes. A `#fragment` is kept.
+  Non-image files are never copied, even with `?raw`; paths resolving outside
+  the source directory or to non-image files are left as authored.
 - Left as authored: remote URLs, `data:` URIs, SVG and other formats under
   `public/`, `public/` paths ending in `?raw` (the suffix is removed), and raw
   `<img>` HTML. Missing files warn.

@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { access, mkdir, mkdtemp, readdir, readFile, rm, utimes, writeFile } from 'node:fs/promises';
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  utimes,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { URL } from 'node:url';
@@ -294,6 +304,61 @@ describe('image pipeline in builds', () => {
       expect(await exists(`dist/${newSvg}`)).toBe(true);
       expect(await exists(`dist/${svg![1]}`)).toBe(false);
     });
+
+    it('does not publish co-located non-image files even with ?raw', async () => {
+      await write('site/blog/.env', 'PRIVATE_TOKEN=example');
+      await write('site/blog/private.json', '{"private": true}');
+      await write('site/blog/script.ts', 'export const secret = "example";');
+      await write(
+        'site/blog/post.md',
+        '---\ntitle: Post\n---\n![Env](./.env)\n![JSON](./private.json?raw)\n![Code](./script.ts)',
+      );
+      await runBuild();
+
+      const post = await read('dist/blog/post.html');
+      expect(post).toContain('src="./.env"');
+      expect(post).toContain('src="./private.json"');
+      expect(post).toContain('src="./script.ts"');
+      expect(await exists('dist/_img')).toBe(false);
+    });
+
+    it('rejects a linked directory outside srcDir, including raw and sized images', async () => {
+      await write('private/secret.svg', '<svg/>');
+      await write('private/secret.png', pngBytes(40, 20));
+      await symlink(join(projectDir, 'private'), join(projectDir, 'site/blog/linked'), 'junction');
+      await write(
+        'site/blog/post.md',
+        '---\ntitle: Post\n---\n![SVG](./linked/secret.svg)\n![Raw](./linked/secret.png?raw)\n![Sized](./linked/secret.png)',
+      );
+      await runBuild();
+
+      const post = await read('dist/blog/post.html');
+      expect(post).toContain('src="./linked/secret.svg"');
+      expect(post).toContain('src="./linked/secret.png"');
+      expect(await exists('dist/_img')).toBe(false);
+      expect(logger.warning).toHaveBeenCalledWith(
+        expect.stringContaining('not a permitted source image'),
+      );
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'does not publish a non-image file behind an image symlink',
+      async () => {
+        await write('site/blog/private.json', '{"private": true}');
+        await symlink(
+          join(projectDir, 'site/blog/private.json'),
+          join(projectDir, 'site/blog/alias.svg'),
+        );
+        await write('site/blog/post.md', '---\ntitle: Post\n---\n![Alias](./alias.svg)');
+        await runBuild();
+
+        expect(await read('dist/blog/post.html')).toContain('src="./alias.svg"');
+        expect(await exists('dist/_img')).toBe(false);
+        expect(logger.warning).toHaveBeenCalledWith(
+          expect.stringContaining('not a permitted source image'),
+        );
+      },
+    );
 
     it('publishes co-located files from stati.image() relative to the page', async () => {
       await write('site/blog/v.svg', '<svg/>');

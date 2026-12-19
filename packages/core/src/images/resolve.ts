@@ -7,20 +7,35 @@ import { dirname, extname, join, resolve } from 'node:path';
 import { isPathWithinDirectory } from '../core/utils/index.js';
 
 /**
- * Extensions Stati reads dimensions from. Other files next to a page, such as SVG, are
- * published as they are; under the static directory they are left as authored.
+ * Extensions Stati reads dimensions from.
  */
 const SUPPORTED_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.avif']);
 
-/** Source files Stati renders itself, never published by an image that points at them. */
-const SOURCE_EXTENSIONS = new Set(['.md', '.eta']);
+/** Other image formats Stati can publish without resizing or probing dimensions. */
+const COPY_ONLY_EXTENSIONS = new Set([
+  '.svg',
+  '.ico',
+  '.bmp',
+  '.tif',
+  '.tiff',
+  '.apng',
+  '.jxl',
+  '.heic',
+  '.heif',
+]);
+
+/** Only explicitly recognized image formats may be published from the source directory. */
+export function isPublishableImagePath(filePath: string): boolean {
+  const extension = extname(filePath).toLowerCase();
+  return SUPPORTED_EXTENSIONS.has(extension) || COPY_ONLY_EXTENSIONS.has(extension);
+}
 
 /** Suffix that opts a single image out of sizing and transforming. */
 const RAW_SUFFIX = '?raw';
 
 /**
  * Where an image's `src` points.
- * - `skip`: leave the image alone (remote, outside the site, a Markdown or Eta source file, or
+ * - `skip`: leave the image alone (remote, outside the site, a non-image source file, or
  *   under the static directory and either opted out or in a format Stati does not size);
  *   `src` is the value to emit, with any `?raw` suffix removed.
  * - `static`: a file under the static directory, served at its own URL.
@@ -50,8 +65,8 @@ export interface ImageResolveContext {
  * Resolves an image `src`.
  * Root-relative paths (`/images/hero.jpg`) resolve from the static directory; relative
  * paths (`./hero.jpg`) resolve next to the page's Markdown file. The source directory is
- * not published, so a relative path inside it is never left as authored: Stati sizes and
- * copies the formats it reads, and copies any other file as it is.
+ * not published, so Stati sizes and copies recognized image formats next to the page,
+ * and copies other allowlisted image formats as they are. Non-image files are never copied.
  *
  * @param rawSrc - The `src` as authored
  * @param context - The page and site directories
@@ -94,7 +109,7 @@ export function resolveImageSource(
   }
 
   const filePath = resolve(dirname(context.pageSourcePath), path);
-  if (!isPathWithinDirectory(context.srcDir, filePath) || SOURCE_EXTENSIONS.has(extension)) {
+  if (!isPathWithinDirectory(context.srcDir, filePath) || !isPublishableImagePath(filePath)) {
     return { kind: 'skip', src };
   }
   return { kind: sized ? 'colocated' : 'asset', src, filePath };

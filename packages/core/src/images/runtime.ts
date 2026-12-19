@@ -20,6 +20,7 @@ import {
   pathExists,
   readFile,
   readFileBuffer,
+  realpathSyncOrNull,
   remove,
   resolveAbsoluteUrl,
   writeFile,
@@ -60,7 +61,7 @@ import {
   seedSourceCache,
   type SourceInfo,
 } from './sources.js';
-import { resolveImageSource, type ImageResolveContext } from './resolve.js';
+import { isPublishableImagePath, resolveImageSource, type ImageResolveContext } from './resolve.js';
 import { planCopy, planVariants, type CopyPlan, type VariantPlan } from './plan.js';
 import { renderImg, renderResponsiveImage, type ImgMarkupOptions } from './markup.js';
 import { displayTemplatePath, inlineLocalImages, isOgImageExcluded, ogImageSlug } from './og.js';
@@ -320,10 +321,32 @@ export class PageImages {
     }
 
     const filePath = resolved.filePath;
-    this.assetDeps.add(toPosix(filePath));
-    const info = this.runtime.inspect(filePath);
     const shownPath = toPosix(relative(process.cwd(), filePath));
-    if (!info) {
+    let sourcePath: string | null = filePath;
+    if (resolved.kind !== 'static') {
+      // A lexical path can be inside srcDir but follow a symlink outside it, or to a
+      // non-image source file. Resolve both the root and the file before reading bytes.
+      let realRoot: string | null;
+      try {
+        realRoot = realpathSyncOrNull(this.context.srcDir);
+        sourcePath = realpathSyncOrNull(filePath);
+      } catch {
+        return this.unsafeImage(filePath, shownPath, asWritten);
+      }
+      if (
+        sourcePath &&
+        (!realRoot ||
+          !isPathWithinDirectory(realRoot, sourcePath) ||
+          !isPublishableImagePath(sourcePath))
+      ) {
+        return this.unsafeImage(filePath, shownPath, asWritten);
+      }
+    }
+    this.assetDeps.add(toPosix(filePath));
+    // Use the checked path, not the symlink, for reading and copying. Missing paths
+    // remain dependencies so creating the file continues to invalidate the page.
+    const info = sourcePath ? this.runtime.inspect(sourcePath) : null;
+    if (!info || !sourcePath) {
       this.runtime.warnOnce(
         `missing:${filePath}`,
         `Image not found: ${shownPath} (used by ${this.page.url}). It is left as written.`,
@@ -333,7 +356,7 @@ export class PageImages {
     // The source directory is not published, so files next to the page are copied as they are.
     // The fragment stays: it can pick a view or symbol out of an SVG.
     if (resolved.kind === 'asset') {
-      const copyUrl = this.publishCopy(planCopy(filePath, info.hash, null, basePath), filePath);
+      const copyUrl = this.publishCopy(planCopy(filePath, info.hash, null, basePath), sourcePath);
       return { src: `${copyUrl}${/#.*$/.exec(resolved.src)?.[0] ?? ''}` };
     }
     if (!info.probe) {
@@ -342,7 +365,7 @@ export class PageImages {
           `unreadable:${filePath}`,
           `Could not read the dimensions of ${shownPath}. It is published without them.`,
         );
-        return { src: this.publishCopy(planCopy(filePath, info.hash, null, basePath), filePath) };
+        return { src: this.publishCopy(planCopy(filePath, info.hash, null, basePath), sourcePath) };
       }
       this.runtime.warnOnce(
         `unreadable:${filePath}`,
@@ -378,22 +401,30 @@ export class PageImages {
         basePath,
       });
       const markup = renderResponsiveImage(plan, base, options.sizes ?? responsive.sizes);
-      this.runtime.registerJob(this.runtime.variantJob(plan, filePath));
+      this.runtime.registerJob(this.runtime.variantJob(plan, sourcePath));
       this.uses.push({
         jobKey: plan.key,
         outputs: plan.outputs.map((output) => output.relPath),
         marker: plan.fallback.src,
         markup,
         fallbackMarkup: tier1Markup,
-        ...(copy && { fallbackCopy: this.runtime.copyJob(copy, filePath) }),
+        ...(copy && { fallbackCopy: this.runtime.copyJob(copy, sourcePath) }),
       });
       return { html: markup };
     }
 
     if (copy) {
-      this.publishCopy(copy, filePath);
+      this.publishCopy(copy, sourcePath);
     }
     return { html: tier1Markup };
+  }
+
+  private unsafeImage(filePath: string, shownPath: string, src: string): { src: string } {
+    this.runtime.warnOnce(
+      `unsafe-image:${filePath}`,
+      `Image path is not a permitted source image: ${shownPath}. It is left as written.`,
+    );
+    return { src };
   }
 
   /**
