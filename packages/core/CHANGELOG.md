@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.18
+
+### Patch Changes
+
+- 1fb064b: leave drafts out of RSS feeds and the sitemap
+
 ## 2.11.17
 
 ### Patch Changes
