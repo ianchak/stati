@@ -12,7 +12,6 @@ import {
   compileUrlPatterns,
   escapeHtml,
   getPagePublishedDate,
-  isDraftPage,
   isVirtualPage,
   percentEncodeUrl,
   removeInvalidXmlChars,
@@ -255,12 +254,7 @@ export function generateNewsSitemap(
   const isIncluded = compileUrlPatterns(news.include, { option: 'sitemap.news.include', logger });
 
   for (const page of pages) {
-    if (
-      isDraftPage(page) ||
-      isVirtualPage(page) ||
-      isLeftOutBySitemapRules(page) ||
-      !isIncluded(page.url)
-    ) {
+    if (isVirtualPage(page) || isLeftOutBySitemapRules(page) || !isIncluded(page.url)) {
       continue;
     }
 

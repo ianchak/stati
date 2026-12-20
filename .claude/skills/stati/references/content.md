@@ -306,7 +306,8 @@ Stati's content discovery; `beforeAll` is not a pre-discovery file-generation
 hook.
 
 Drafts are omitted by normal content loading. `--include-drafts` is an explicit
-build preview choice; search still excludes drafts. Do not publish draft-including
+build preview choice; search, RSS feeds and sitemaps still exclude drafts (feeds
+and `sitemap.xml` from core 2.11.18). Do not publish draft-including
 artifacts accidentally.
 
 Source authority: `packages/core/src/core/content.ts`, `markdown.ts`,

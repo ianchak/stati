@@ -159,7 +159,7 @@ console.log(result.sitemaps); // Array of sitemap files (if split)
 - Automatically splits into multiple sitemaps if entries exceed 50,000
 - Returns sitemap index XML if multiple sitemaps are generated
 - Uses `config.site.baseUrl` for absolute URLs, and percent-encodes each `<loc>` (`/My Post` is written as `/My%20Post`)
-- Leaves out the 404 page and pages marked `noindex`, as [`generateSitemapEntry()`](#generatesitemapentry) does
+- Leaves out drafts, the 404 page and pages marked `noindex`, as [`generateSitemapEntry()`](#generatesitemapentry) does
 
 ---
 
@@ -452,7 +452,7 @@ function generateSitemapEntry(
 
 - `SitemapEntry | null`: Generated entry or null if page should be excluded
 
-Returns `null` for the 404 page (`/404` or `/404/`) and for pages marked `noindex` by `seo.noindex`, `seo.robots.index: false` or a `seo.robots` string with a `noindex` or `none` directive, unless the page sets `sitemap: { exclude: false }`. See [Sitemap configuration](/configuration/seo#advanced-sitemap-options).
+Returns `null` for drafts (`draft: true`), whatever their front matter sets. It also returns `null` for the 404 page (`/404` or `/404/`) and for pages marked `noindex` by `seo.noindex`, `seo.robots.index: false` or a `seo.robots` string with a `noindex` or `none` directive, unless the page sets `sitemap: { exclude: false }`. See [Sitemap configuration](/configuration/seo#advanced-sitemap-options).
 
 **Example:**
 

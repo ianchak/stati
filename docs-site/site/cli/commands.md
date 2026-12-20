@@ -98,7 +98,7 @@ stati build [options]
 |------|------|---------|-------------|
 | `--force` | boolean | false | Re-render every page, ignoring the ISG cache (the cache is kept and updated) |
 | `--clean` | boolean | false | Delete the output directory and the `.stati/` cache before building |
-| `--include-drafts` | boolean | false | Include draft pages in the build |
+| `--include-drafts` | boolean | false | Include draft pages in the build; they stay out of the search index, RSS feeds and sitemaps |
 | `--metrics` | boolean | false | Enable build metrics collection (also enabled by `STATI_METRICS=1` or `true`) |
 | `--metrics-file` | string | - | Metrics JSON file name, resolved inside `.stati/metrics/` (default `build-<timestamp>.json`); with a path outside that folder Stati logs an error and writes the default file. Needs `--metrics` |
 | `--metrics-detailed` | boolean | false | Include per-page timing in metrics. Needs `--metrics` |

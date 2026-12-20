@@ -356,8 +356,8 @@ export default defineConfig({
 
     // Filter pages to include in sitemap
     filter: (page) => {
-      // Exclude draft pages
-      return !page.frontMatter.draft;
+      // Leave out pages marked hidden in front matter
+      return !page.frontMatter.hidden;
     },
 
     // Transform URLs before adding to sitemap
@@ -395,7 +395,7 @@ export default defineConfig({
 - A pattern with `*` or `?` is a glob that must match the whole URL: `/blog/**` matches `/blog/first-post` but not the `/blog` index page.
 - A pattern without wildcards matches that URL and everything below it: `/blog` matches `/blog` and `/blog/first-post`, but not `/blog-archive`. The pattern `/` matches only the home page.
 
-Pages with `draft: true` are never in the sitemap (they are not built), so `filter: (page) => !page.frontMatter.draft` is only needed for builds with `--include-drafts`.
+Pages with `draft: true` are never in the sitemap: they are not built, and a build with `--include-drafts` renders them but still leaves them out, whatever their `sitemap` front matter says.
 
 Two more kinds of page are left out without a pattern: [the 404 page](/core-concepts/routing#the-404-page), and pages whose robots meta tag says `noindex` (`seo.noindex: true`, `seo.robots: { index: false }`, or a `seo.robots` string with a `noindex` or `none` directive). Search engines report a sitemap URL marked `noindex` as an error. A page that sets `sitemap: { exclude: false }` in front matter stays in despite both (the 404 page also needs `seo.noindex: false`, or it is listed as noindex); `excludePatterns`, `includePatterns` and `filter` still apply to it.
 

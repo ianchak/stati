@@ -63,7 +63,7 @@ rss: {
 }
 ```
 
-> **How patterns match:** `contentPatterns` and `excludePatterns` are tested against each page's **source file path**, which is an absolute path such as `/home/me/my-site/site/blog/post.md`. Start folder patterns with `**/` (`'**/blog/**'`). A pattern like `'blog/**'` or `'site/blog/**'` matches nothing and produces an empty feed. A pattern without `*` or `?` matches that exact path and the files below it, so prefer glob patterns. `**/blog/**` also matches `blog/index.md`. An empty `contentPatterns` array includes every page. Pages created from a `[param].md` template, the later pages of a paginated listing and [the 404 page](/core-concepts/routing#the-404-page) are never in a feed, whatever the patterns.
+> **How patterns match:** `contentPatterns` and `excludePatterns` are tested against each page's **source file path**, which is an absolute path such as `/home/me/my-site/site/blog/post.md`. Start folder patterns with `**/` (`'**/blog/**'`). A pattern like `'blog/**'` or `'site/blog/**'` matches nothing and produces an empty feed. A pattern without `*` or `?` matches that exact path and the files below it, so prefer glob patterns. `**/blog/**` also matches `blog/index.md`. An empty `contentPatterns` array includes every page. Drafts (built only with `--include-drafts`), pages created from a `[param].md` template, the later pages of a paginated listing and [the 404 page](/core-concepts/routing#the-404-page) are never in a feed, whatever the patterns.
 
 ### Exclude patterns
 

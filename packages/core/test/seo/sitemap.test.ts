@@ -569,6 +569,33 @@ describe('Sitemap Generation', () => {
       });
     });
 
+    // Drafts are built only with --include-drafts, for previews; like the search index and the
+    // news sitemap, the sitemap never lists them
+    describe('drafts', () => {
+      const entryFor = (url: string, frontMatter: PageModel['frontMatter'] = {}) =>
+        generateSitemapEntry({ ...samplePage, url, frontMatter }, baseConfig, baseSitemapConfig);
+
+      it('leaves out a page with draft: true', () => {
+        expect(entryFor('/blog/wip', { draft: true })).toBeNull();
+      });
+
+      it('leaves out a draft even when front matter sets sitemap.exclude: false', () => {
+        expect(entryFor('/blog/wip', { draft: true, sitemap: { exclude: false } })).toBeNull();
+      });
+
+      it('leaves out a draft before the filter callback sees it', () => {
+        const filter = vi.fn(() => true);
+        baseSitemapConfig.filter = filter;
+        expect(entryFor('/blog/wip', { draft: true })).toBeNull();
+        expect(filter).not.toHaveBeenCalled();
+      });
+
+      it('keeps pages whose draft value is not the boolean true', () => {
+        expect(entryFor('/a', { draft: false })?.url).toBe('https://example.com/a');
+        expect(entryFor('/a', { draft: 'true' as never })?.url).toBe('https://example.com/a');
+      });
+    });
+
     // Sitemap patterns match by prefix, unlike search.exclude and the other URL patterns
     describe('pattern rule', () => {
       const entryFor = (url: string) =>
@@ -848,6 +875,19 @@ describe('Sitemap Generation', () => {
   });
 
   describe('generateSitemap', () => {
+    it('leaves drafts built with --include-drafts out of sitemap.xml', () => {
+      const pages = [
+        { ...samplePage, url: '/blog/hello' },
+        { ...samplePage, url: '/blog/wip', frontMatter: { title: 'WIP', draft: true } },
+      ];
+
+      const result = generateSitemap(pages, baseConfig, baseSitemapConfig);
+
+      expect(result.entryCount).toBe(1);
+      expect(result.xml).toContain('<loc>https://example.com/blog/hello</loc>');
+      expect(result.xml).not.toContain('/blog/wip');
+    });
+
     it('warns once about an invalid pattern, not once per page', () => {
       baseSitemapConfig.excludePatterns = ['/drafts/[x*'];
       baseSitemapConfig.priorityRules = [{ pattern: '/docs/[y?', priority: 0.9 }];

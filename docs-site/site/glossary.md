@@ -90,7 +90,7 @@ Marking build cache entries stale with `stati invalidate`, so the next build ren
 
 ## Draft
 
-A page marked with `draft: true` in front matter. Drafts are excluded from every build, including `stati dev`, unless you run `stati build --include-drafts`.
+A page marked with `draft: true` in front matter. Drafts are excluded from every build, including `stati dev`, unless you run `stati build --include-drafts`. Even then they stay out of the search index, RSS feeds and sitemaps.
 
 ## Dynamic attribute values
 

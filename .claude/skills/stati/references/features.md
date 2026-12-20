@@ -267,7 +267,8 @@ Additional fields: `includePatterns`, `filter(page)`,
 `transformUrl(url, page, config)`, `transformEntry(entry, page)`,
 `generateIndex`.
 
-Filter sequence: `frontMatter.sitemap.exclude: true`; then (core 2.2+) the 404
+Filter sequence: drafts, whatever their front matter (core 2.11.18+; before, a
+`--include-drafts` build listed them); `frontMatter.sitemap.exclude: true`; then (core 2.2+) the 404
 page and pages marked noindex (`seo.noindex`, `seo.robots.index: false`, a robots
 string with a `noindex` or `none` directive), skipped when front matter sets
 `sitemap.exclude: false`; excludes, includes, custom filter. URL transformation
@@ -381,7 +382,7 @@ rss: {
 
 Generated pages and pages 2+ of a paginated listing are never feed items; they
 share their template's source path, so patterns could not tell them apart. Nor
-is the 404 page (core 2.2+). Generated and later listing pages are in the
+is the 404 page (core 2.2+), or a draft built with `--include-drafts` (core 2.11.18+). Generated and later listing pages are in the
 sitemap by default (exclude them with `excludePatterns`, `filter`, or
 `sitemap: { exclude: true }` in the template).
 
