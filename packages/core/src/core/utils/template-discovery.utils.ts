@@ -41,14 +41,15 @@ export function isNotFoundPage(page: PageModel): boolean {
  * `draft: no` or `draft: "true"`, which YAML reads as text, is not a draft; loading the page
  * warns about it.
  *
- * Drafts are left out of the build, and with `--include-drafts` out of the search index and the
- * news sitemap.
+ * Drafts are left out of the build, and with `--include-drafts` out of the search index, the RSS
+ * feeds, `sitemap.xml` and the news sitemap.
  *
  * @param page - The page to check
  * @returns True when `draft` is the boolean `true`
  */
 export function isDraftPage(page: Pick<PageModel, 'frontMatter'>): boolean {
-  return page.frontMatter.draft === true;
+  // RSS feeds also read pages a hook built, whose front matter may be missing
+  return page.frontMatter?.draft === true;
 }
 
 /**

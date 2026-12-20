@@ -17,6 +17,7 @@ import {
   describeDateValue,
   escapeHtml,
   getPageModifiedDate,
+  isDraftPage,
   isNotFoundPage,
   percentEncodeUrl,
   resolveAbsoluteUrl,
@@ -149,12 +150,16 @@ function isNoindexPage(page: PageModel): boolean {
 }
 
 /**
- * Whether the page's own state keeps it out of every sitemap: `sitemap.exclude: true` in front
- * matter, or the 404 page or a noindex page unless `sitemap.exclude: false` keeps it in.
+ * Whether the page's own state keeps it out of every sitemap: a draft (built only with
+ * `--include-drafts`), `sitemap.exclude: true` in front matter, or the 404 page or a noindex
+ * page unless `sitemap.exclude: false` keeps it in.
  * @param page - Page to check
  * @returns true if the page is left out
  */
 export function isLeftOutBySitemapRules(page: PageModel): boolean {
+  if (isDraftPage(page)) {
+    return true;
+  }
   const frontMatterExclude = page.frontMatter.sitemap?.exclude;
   if (frontMatterExclude === true) {
     return true;
@@ -182,9 +187,11 @@ function determinePriority(
 /**
  * Generates a sitemap entry from a page model.
  *
- * The site's 404 page and pages marked noindex are left out, as search engines report a
- * sitemap URL marked noindex as an error. A page that sets `sitemap.exclude: false` in front
- * matter stays in despite both; the exclude and include patterns and `filter` still apply.
+ * Drafts are left out, so a build with `--include-drafts` doesn't list them. The site's 404 page
+ * and pages marked noindex are left out too, as search engines report a sitemap URL marked
+ * noindex as an error. A page that sets `sitemap.exclude: false` in front matter stays in
+ * despite those two, but not as a draft; the exclude and include patterns and `filter` still
+ * apply.
  *
  * @param page - Page to generate entry for
  * @param config - Stati configuration

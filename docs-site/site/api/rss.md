@@ -93,7 +93,7 @@ interface RSSFeedConfig {
 - `filter` - Custom filter function for fine-grained control
 - `maxItems` - Maximum number of items to include in feed
 
-Both pattern lists are matched against each page's absolute source file path (`PageModel.sourcePath`), so start folder patterns with `**/`; `'blog/**'` matches nothing. Pages from a `[param].md` template, later pages of a paginated listing and the 404 page are never in a feed. See [Filter by directory](/configuration/rss#filter-by-directory).
+Both pattern lists are matched against each page's absolute source file path (`PageModel.sourcePath`), so start folder patterns with `**/`; `'blog/**'` matches nothing. Drafts, pages from a `[param].md` template, later pages of a paginated listing and the 404 page are never in a feed. See [Filter by directory](/configuration/rss#filter-by-directory).
 
 **Sorting:**
 

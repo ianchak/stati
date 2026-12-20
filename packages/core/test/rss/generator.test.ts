@@ -601,6 +601,35 @@ describe('RSS Feed Generation', () => {
       expect(results[0]!.xml).not.toContain('https://example.com/404/<');
       expect(results[0]!.xml).toContain('https://example.com/blog/404<');
     });
+
+    // Drafts are built only with --include-drafts, for previews; like the search index and the
+    // news sitemap, feeds never list them
+    it('should leave out drafts, even when the patterns and the filter select them', () => {
+      const filter = vi.fn(() => true);
+      baseConfig.rss = {
+        enabled: true,
+        feeds: [{ ...baseFeedConfig, contentPatterns: ['site/blog/**'], filter }],
+      };
+      const page = (slug: string, draft: unknown) =>
+        ({
+          slug,
+          url: `/blog/${slug}`,
+          content: '<p>Unfinished</p>',
+          frontMatter: { title: slug, publishedAt: '2025-03-01', draft },
+          sourcePath: `site/blog/${slug}.md`,
+        }) as PageModel;
+
+      const results = generateRSSFeeds(
+        [...samplePages, page('wip', true), page('done', false), page('text', 'true')],
+        baseConfig,
+      );
+
+      expect(results[0]!.itemCount).toBe(4);
+      expect(results[0]!.xml).not.toContain('https://example.com/blog/wip<');
+      expect(results[0]!.xml).toContain('https://example.com/blog/done<');
+      expect(results[0]!.xml).toContain('https://example.com/blog/text<');
+      expect(filter).not.toHaveBeenCalledWith(expect.objectContaining({ slug: 'wip' }));
+    });
   });
 
   describe('Edge Cases and Additional Coverage', () => {

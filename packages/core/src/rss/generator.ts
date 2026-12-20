@@ -12,6 +12,7 @@ import {
   createFallbackLogger,
   escapeHtml,
   getPagePublishedDate,
+  isDraftPage,
   isNotFoundPage,
   isVirtualPage,
   removeInvalidXmlChars,
@@ -120,9 +121,11 @@ function filterPages(pages: PageModel[], feedConfig: RSSFeedConfig, logger: Logg
   const hasContentPatterns = contentPatterns !== undefined && contentPatterns.length > 0;
 
   // Generated and pagination pages share their template's source path, so patterns can't
-  // tell them apart from content; feeds list content only, and never the 404 page
+  // tell them apart from content; feeds list content only, and never the 404 page or a draft
+  // (built only with --include-drafts)
   let filtered = pages.filter(
     (page) =>
+      !isDraftPage(page) &&
       !isVirtualPage(page) &&
       !isNotFoundPage(page) &&
       (!hasContentPatterns || isIncluded(page.sourcePath)) &&
