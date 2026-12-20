@@ -452,7 +452,7 @@ function generateSitemapEntry(
 
 - `SitemapEntry | null`: Generated entry or null if page should be excluded
 
-Returns `null` for drafts (`draft: true`), and for the 404 page (`/404` or `/404/`) and pages marked `noindex` by `seo.noindex`, `seo.robots.index: false` or a `seo.robots` string with a `noindex` or `none` directive, unless the page sets `sitemap: { exclude: false }`. See [Sitemap configuration](/configuration/seo#advanced-sitemap-options).
+Returns `null` for drafts (`draft: true`), whatever their front matter sets. It also returns `null` for the 404 page (`/404` or `/404/`) and for pages marked `noindex` by `seo.noindex`, `seo.robots.index: false` or a `seo.robots` string with a `noindex` or `none` directive, unless the page sets `sitemap: { exclude: false }`. See [Sitemap configuration](/configuration/seo#advanced-sitemap-options).
 
 **Example:**
 

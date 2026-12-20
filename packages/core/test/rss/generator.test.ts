@@ -628,7 +628,10 @@ describe('RSS Feed Generation', () => {
       expect(results[0]!.xml).not.toContain('https://example.com/blog/wip<');
       expect(results[0]!.xml).toContain('https://example.com/blog/done<');
       expect(results[0]!.xml).toContain('https://example.com/blog/text<');
-      expect(filter).not.toHaveBeenCalledWith(expect.objectContaining({ slug: 'wip' }));
+      // Array.filter passes (page, index, array), so compare the pages the callback received
+      const filtered = filter.mock.calls.map((call) => (call as unknown[])[0] as PageModel);
+      expect(filtered.map((p) => p.slug)).not.toContain('wip');
+      expect(filtered.map((p) => p.slug)).toContain('done');
     });
   });
 
