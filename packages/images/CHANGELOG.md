@@ -1,5 +1,11 @@
 # @stati/images
 
+## 1.1.5
+
+### Patch Changes
+
+- 20c0c2d: Update Satori for the fflate security fix and enable its CSS Grid layout support in Open Graph cards.
+
 ## 1.1.4
 
 ### Patch Changes
