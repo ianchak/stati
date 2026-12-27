@@ -339,9 +339,7 @@ export async function expandPages(
     }
   }
 
-  // The file each page is written to; a permalink without a leading slash gets one
-  const outputFileOf = (url: string) => join(sep, getPageOutputFile(url)).replace(/\\/g, '/');
-  const pages = dropOverwrittenPages(markdownPages, outputFileOf, label, warnOnce);
+  const pages = dropOverwrittenPages(markdownPages, label, warnOnce);
 
   const collections = getCollections(pages);
 
@@ -535,7 +533,51 @@ export async function expandPages(
     );
   }
 
-  return [...pages, ...paginationPages, ...generatedPages];
+  const result = [...pages, ...paginationPages, ...generatedPages];
+  // What is left can only differ in letter case, which not every file system tells apart
+  describeSharedOutputFiles(result, (srcDir ??= resolveSrcDir(config))).forEach(warnOnce);
+  return result;
+}
+
+/** The file a page URL is written to; a permalink without a leading slash gets one */
+function outputFileOf(url: string): string {
+  return join(sep, getPageOutputFile(url)).replace(/\\/g, '/');
+}
+
+/**
+ * Describes the pages that write one file, or files that differ only in letter case, which the
+ * file systems of Windows and macOS keep as one. Expansion leaves only the second kind; a
+ * `beforeAll` hook can add either.
+ *
+ * @param pages - The pages of the build
+ * @param srcDir - The source directory, absolute
+ * @returns One message for each page whose file an earlier page writes
+ */
+export function describeSharedOutputFiles(pages: readonly PageModel[], srcDir: string): string[] {
+  // A page a hook adds may have no source file
+  const describe = (page: PageModel) => {
+    const path = page.sourcePath
+      ? relative(srcDir, page.sourcePath).replace(/\\/g, '/')
+      : 'a page without a source file';
+    return `${path} (URL ${page.url})`;
+  };
+
+  const owners = new Map<string, PageModel>();
+  const messages: string[] = [];
+  for (const page of pages) {
+    const file = outputFileOf(page.url);
+    const owner = owners.get(file.toLowerCase());
+    if (owner === undefined) {
+      owners.set(file.toLowerCase(), page);
+      continue;
+    }
+    const clash =
+      outputFileOf(owner.url) === file
+        ? `both write ${file.slice(1)}, so one overwrites the other`
+        : 'write files that differ only in letter case, which Windows and macOS keep as one file';
+    messages.push(`${describe(owner)} and ${describe(page)} ${clash}. Give each page its own URL.`);
+  }
+  return messages;
 }
 
 /**
@@ -551,14 +593,12 @@ type Claim = (url: string, what: string, outcome?: string) => boolean;
  * home page from `index/index.md`.
  *
  * @param pages - Loaded pages without templates, in path order
- * @param outputFileOf - The output file of a URL
  * @param label - Source-relative path of a page
  * @param warn - Reports each page left out
  * @returns The pages to build, in path order
  */
 function dropOverwrittenPages(
   pages: PageModel[],
-  outputFileOf: (url: string) => string,
   label: (page: PageModel) => string,
   warn: (message: string) => void,
 ): PageModel[] {

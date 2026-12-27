@@ -28,6 +28,8 @@ When two Markdown files would write the same output file, such as `blog.md` next
 
 The file that comes last in path order is built: `blog/index.md` rather than `blog.md`, `other.md` rather than `about.md`. A URL that doesn't end in `/index` comes first, though, so `index.md` keeps the home page from `index/index.md`, whose URL is `/index`.
 
+The build also warns, and builds both, when two files differ only in letter case, such as `About.md` and a `permalink: /about`: Windows and macOS keep them as one file. It warns too when a `beforeAll` hook adds a page, or changes a URL, so that two pages write one file; it builds both, and one overwrites the other.
+
 ## No slug transformation
 
 Stati keeps file names as written: it doesn't lowercase them or replace spaces, underscores or other characters. Use lowercase, hyphenated file names:

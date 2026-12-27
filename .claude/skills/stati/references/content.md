@@ -100,6 +100,8 @@ Each output file gets one page. When two Markdown files would write the same one
 warns with both file names and builds only the last in path order, except that a
 URL not ending in `/index` wins, so `index.md` keeps `/` over `index/index.md`
 (URL `/index`). The other page is in no listing, navigation, search or sitemap.
+Files that differ only in letter case, and clashes a `beforeAll` hook creates, are
+warned about but all built.
 
 `permalink` overrides the URL as a string; it is not a redirect or an additional
 alias route. Use unique, safe internal paths and test the output file and link.

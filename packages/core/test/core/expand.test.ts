@@ -364,6 +364,17 @@ describe('expandPages', () => {
     ]);
   });
 
+  it('builds both of two pages whose files differ only in letter case, and warns', async () => {
+    const upper = makePage('About.md');
+    const lower = makePage('other.md', {}, { url: '/about' });
+    const pages = await expandPages([upper, lower], config, logger);
+
+    expect(pages).toEqual([upper, lower]);
+    expect(warnings).toEqual([
+      'About.md (URL /About) and other.md (URL /about) write files that differ only in letter case, which Windows and macOS keep as one file. Give each page its own URL.',
+    ]);
+  });
+
   it('numbers pagination URLs around the URLs real pages have, keeping every item', async () => {
     const listing = makePage('blog/index.md', { paginate: 1 });
     const posts = [1, 2, 3, 4].map((n) => makePage(`blog/post-${n}.md`));
