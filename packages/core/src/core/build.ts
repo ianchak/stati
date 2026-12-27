@@ -716,7 +716,7 @@ async function buildInternal(options: BuildOptions = {}): Promise<BuildResult> {
   const liveCacheKeys = new Set(pages.map((page) => getPageOutput(page, outDir).cacheKey));
   const pruned = await pruneOrphanedPages(manifest, liveCacheKeys, outDir);
   for (const failure of pruned.failed) {
-    logger.warning(`Could not remove the stale page ${failure.key}: ${failure.message}`);
+    logger.warning(`Could not clean up the stale page ${failure.key}: ${failure.message}`);
   }
   if (pruned.removed.length > 0) {
     const count = pruned.removed.length;

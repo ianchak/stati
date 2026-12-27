@@ -11,6 +11,7 @@ import {
   getFirstPaginationPage,
   isCollectionIndexPage,
   isVirtualPage,
+  stripTrailingSlash,
 } from './utils/index.js';
 import { computeContentHash } from './isg/hash.js';
 import { findRelatedPages } from './related.js';
@@ -143,7 +144,7 @@ function createCollectionData(
 ): CollectionData {
   // Direct children are one level below the index page
   const children = collectionPages.filter((page) => {
-    const relativePath = page.url.substring(collectionPath.length);
+    const relativePath = stripTrailingSlash(page.url).substring(collectionPath.length);
     const cleanPath = relativePath.startsWith('/') ? relativePath.substring(1) : relativePath;
     return !cleanPath.includes('/');
   });
@@ -179,7 +180,8 @@ function groupPagesByTags(pages: PageModel[]): Record<string, PageModel[]> {
   for (const page of pages) {
     const tags = page.frontMatter.tags;
     if (Array.isArray(tags)) {
-      for (const tag of tags) {
+      // A page that repeats a tag is listed under it once
+      for (const tag of new Set(tags)) {
         if (typeof tag === 'string') {
           (pagesByTag[tag] ??= []).push(page);
         }

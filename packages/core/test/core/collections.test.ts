@@ -27,6 +27,50 @@ function makePage(url: string, frontMatter: Record<string, unknown> = {}, extra 
 
 const urls = (pages: readonly PageModel[]) => pages.map((page) => page.url);
 
+describe('buildCollections with trailing-slash URLs', () => {
+  const home = makePage('/');
+  const about = makePage('/about/');
+  const blog = makePage('/blog/', {}, { sourcePath: '/site/blog/index.md' });
+  const post = makePage('/blog/a/');
+  const pages = [home, about, blog, post];
+
+  it('keeps top-level pages in the root collection', () => {
+    const { byPath } = buildCollections(pages);
+
+    expect(urls(byPath.get('/')!.pages)).toEqual(['/about/', '/blog/']);
+    expect(urls(byPath.get('/')!.children)).toEqual(['/about/', '/blog/']);
+    expect(resolveCollectionPath(about, pages)).toBe('/');
+  });
+
+  it('counts pages one level down as children', () => {
+    const { byPath } = buildCollections(pages);
+
+    expect(urls(byPath.get('/blog/')!.pages)).toEqual(['/blog/a/']);
+    expect(urls(byPath.get('/blog/')!.children)).toEqual(['/blog/a/']);
+    expect(byPath.get('/blog/')!.metadata).toMatchObject({
+      hasChildren: true,
+      collectionName: 'blog',
+    });
+    expect(resolveCollectionPath(post, pages)).toBe('/blog/');
+  });
+
+  it('counts them as children of an index page without the slash', () => {
+    const index = makePage('/blog', {}, { sourcePath: '/site/blog/index.md' });
+    const { byPath } = buildCollections([index, post]);
+
+    expect(urls(byPath.get('/blog')!.children)).toEqual(['/blog/a/']);
+  });
+
+  it('lists a page once per tag when it repeats one', () => {
+    const tagged = makePage('/blog/tagged', { tags: ['css', 'css', 'js'] });
+    const { byPath } = buildCollections([blog, tagged]);
+    const { pagesByTag } = byPath.get('/blog/')!;
+
+    expect(urls(pagesByTag.css!)).toEqual(['/blog/tagged']);
+    expect(urls(pagesByTag.js!)).toEqual(['/blog/tagged']);
+  });
+});
+
 describe('buildCollections', () => {
   const home = makePage('/');
   const about = makePage('/about');

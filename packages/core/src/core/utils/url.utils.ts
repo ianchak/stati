@@ -22,6 +22,22 @@ export function normalizeUrlPath(path: string): string {
 }
 
 /**
+ * Drops the trailing slash of a page URL, so `/blog` and `/blog/` compare as one path. The root
+ * stays `/`.
+ * @param url - Page URL
+ * @returns The URL without a trailing slash
+ *
+ * @example
+ * ```typescript
+ * stripTrailingSlash('/blog/'); // '/blog'
+ * stripTrailingSlash('/'); // '/'
+ * ```
+ */
+export function stripTrailingSlash(url: string): string {
+  return url.length > 1 && url.endsWith('/') ? url.slice(0, -1) : url;
+}
+
+/**
  * Resolves a relative or absolute URL to a full absolute URL. A URL with a scheme is kept, a
  * protocol-relative one (`//cdn.example.com/a.png`) gets the scheme of `baseUrl`, and anything
  * else is a path from the site root, with or without a leading `/` or `./`, that goes behind

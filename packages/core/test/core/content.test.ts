@@ -403,6 +403,22 @@ describe('content.ts', () => {
       expect(pages[0]!.url).toBe('/custom-url/');
     });
 
+    it('gives the index page of a folder named index its folder URL', async () => {
+      mockContentFiles({
+        '/test/project/src/index.md': '---\ntitle: Home\n---\n',
+        '/test/project/src/index/index.md': '---\ntitle: A\n---\n',
+        '/test/project/src/docs/index/index.md': '---\ntitle: B\n---\n',
+      });
+
+      const pages = await loadContent(mockConfig);
+
+      expect(Object.fromEntries(pages.map((page) => [page.frontMatter.title, page.url]))).toEqual({
+        Home: '/',
+        A: '/index',
+        B: '/docs/index',
+      });
+    });
+
     it('should ignore non-string permalink', async () => {
       const mockFiles = ['/test/project/src/special.md'];
       mockGlob.mockResolvedValue(mockFiles);

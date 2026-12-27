@@ -171,6 +171,8 @@ paginate:
 | Page 2 | `/blog/page/2`              | `dist/blog/page/2.html` |
 | Page 3 | `/blog/page/3`              | `dist/blog/page/3.html` |
 
+When another page already has one of these URLs, the listing skips that number and warns: with a `site/blog/page/3.md`, the third page of the listing is `/blog/page/4`. Link pages through `prevUrl`, `nextUrl` and `urls` rather than building their URLs from the page number.
+
 Later pages follow the first page's style: with `permalink: /blog/`, page 2 is `/blog/page/2/`, and the root page's page 2 is `/page/2`. Each page renders with the same layout and Markdown as the first, and templates read their part of the listing from `stati.pagination`:
 
 | Property     | What it holds                                                       |

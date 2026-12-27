@@ -1,5 +1,6 @@
 import type { PageModel } from '../../types/index.js';
 import { getPageOutputFile } from './paths.utils.js';
+import { stripTrailingSlash } from './url.utils.js';
 
 /**
  * Page list utilities shared by rendering and the ISG cache: collection index pages, virtual
@@ -186,28 +187,13 @@ export function isCollectionIndexPage(page: PageModel, allPages: PageModel[]): b
 }
 
 /**
- * Gets the collection path for a given page URL.
- * For index pages, returns the page's URL. For child pages, returns the parent directory.
+ * Gets the folder a page URL is in, which decides whether the page is in the root collection.
+ * A trailing slash does not change it: `/about` and `/about/` are both in `/`.
  *
  * @param pageUrl - The page URL
- * @returns The collection path
+ * @returns The folder, ending in `/`
  */
 export function getCollectionPathForPage(pageUrl: string): string {
-  if (pageUrl === '/') {
-    return '/';
-  }
-
-  // If it's an index page (ends with /), return the URL as-is
-  if (pageUrl.endsWith('/')) {
-    return pageUrl;
-  }
-
-  // For non-index pages, return the parent directory
-  const lastSlashIndex = pageUrl.lastIndexOf('/');
-  if (lastSlashIndex === -1) {
-    return '/';
-  }
-
-  const parentPath = pageUrl.substring(0, lastSlashIndex + 1);
-  return parentPath === '' ? '/' : parentPath;
+  const path = stripTrailingSlash(pageUrl);
+  return path.slice(0, path.lastIndexOf('/') + 1) || '/';
 }

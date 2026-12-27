@@ -22,6 +22,12 @@ Folders nest to any depth. A URL that ends in `/`, from a `permalink` or a `coll
 
 `stati preview` serves `/blog`, `/blog.html` and `/blog/` from `dist/blog.html`. On your production host, check that an extensionless URL such as `/blog` is served from `blog.html`, including when a `blog/` folder sits next to it. Many static hosts do this by default; others need a "clean URLs" or rewrite setting.
 
+## One page per file
+
+When two Markdown files would write the same output file, such as `blog.md` next to `blog/index.md`, or a `permalink` that names another page's URL, the build warns, names both files and builds only one of them. The other is left out everywhere: listings, navigation, search and the sitemap.
+
+The file that comes last in path order is built: `blog/index.md` rather than `blog.md`, `other.md` rather than `about.md`. A URL that doesn't end in `/index` comes first, though, so `index.md` keeps the home page from `index/index.md`, whose URL is `/index`.
+
 ## No slug transformation
 
 Stati keeps file names as written: it doesn't lowercase them or replace spaces, underscores or other characters. Use lowercase, hyphenated file names:

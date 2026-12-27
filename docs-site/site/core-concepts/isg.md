@@ -57,6 +57,8 @@ A page that logged an error while it rendered in a production build (a failed la
 
 `stati build` deletes the HTML of pages that no longer exist: a deleted or renamed Markdown file, a draft after a build with `--include-drafts`, a tag no post uses anymore, or the last page of a listing that got shorter. It deletes only files the cache manifest records, along with folders that deleting them leaves empty, so files that `public/` or other tools put in `dist/` are never touched, and neither is anything outside `dist/`, even through a linked folder. A file it can't delete, such as one another program has open, keeps its cache entry, so the next build tries again. Invalidating the cache (`stati invalidate`, or `stati dev` at start-up) keeps the entries, marked to render again, so a page deleted afterwards is still removed.
 
+A page renamed only in letter case, such as `About.md` to `about.md`, would keep its old file name on Windows and macOS, whose file systems usually ignore case. Stati renames the file and its folders to match the new URL, so a host that does tell the cases apart finds them.
+
 ### Cache manifest
 
 Stati maintains a cache manifest at `.stati/manifest.json`. Entries are keyed by output path:

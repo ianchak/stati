@@ -328,19 +328,63 @@ describe('expandPages', () => {
     expect(second.slug).toBe('/blog/page/2');
   });
 
-  it('skips a pagination page whose URL a real page has', async () => {
-    const listing = makePage('blog/index.md', { paginate: 1 });
-    const clash = makePage('blog/page/2.md');
-    const pages = await expandPages(
-      [makePage('index.md'), listing, ...blog().slice(2), clash],
-      config,
-      logger,
-    );
+  it('builds one of two pages with the same URL, the last in path order, and names both', async () => {
+    const about = makePage('about.md');
+    const other = makePage('other.md', {}, { url: '/about' });
+    const pages = await expandPages([about, makePage('index.md'), other], config, logger);
 
-    expect(pages.filter((page) => page.url === '/blog/page/2')).toEqual([clash]);
-    expect(warnings).toContainEqual(
-      expect.stringContaining('Page 2 of blog/index.md would use the URL'),
-    );
+    expect(pages.map((page) => page.sourcePath)).toEqual([`${SRC}/index.md`, `${SRC}/other.md`]);
+    expect(warnings).toEqual([
+      'about.md and other.md both have the URL /about; only other.md is built. Give each page its own URL.',
+    ]);
+  });
+
+  it('prefers a URL that does not end in /index among pages writing one file', async () => {
+    const home = makePage('index.md');
+    const nested = makePage('index/index.md', {}, { url: '/index' });
+    const docs = makePage('docs.md', {}, { url: '/docs/' });
+    const docsIndex = makePage('docs/index/index.md', {}, { url: '/docs/index' });
+    const pages = await expandPages([docs, docsIndex, home, nested], config, logger);
+
+    expect(pages.map((page) => page.url)).toEqual(['/docs/', '/']);
+    expect(warnings).toEqual([
+      'docs/index/index.md (URL /docs/index) and docs.md (URL /docs/) both write docs/index.html; only docs.md is built. Give each page its own URL.',
+      'index/index.md (URL /index) and index.md (URL /) both write index.html; only index.md is built. Give each page its own URL.',
+    ]);
+  });
+
+  it('keeps the last of three pages with one URL', async () => {
+    const files = ['a.md', 'b.md', 'c.md'].map((file) => makePage(file, {}, { url: '/x' }));
+    const pages = await expandPages(files, config, logger);
+
+    expect(pages).toEqual([files[2]]);
+    expect(warnings).toEqual([
+      expect.stringContaining('a.md and c.md both have the URL /x'),
+      expect.stringContaining('b.md and c.md both have the URL /x'),
+    ]);
+  });
+
+  it('numbers pagination URLs around the URLs real pages have, keeping every item', async () => {
+    const listing = makePage('blog/index.md', { paginate: 1 });
+    const posts = [1, 2, 3, 4].map((n) => makePage(`blog/post-${n}.md`));
+    const clash = makePage('blog/p/3.md');
+    listing.frontMatter.paginate = { size: 2, path: 'p' };
+    const pages = await expandPages([listing, ...posts, clash], config, logger);
+
+    const listings = pages.filter((page) => page.pagination);
+    expect(listings.map((page) => page.url)).toEqual(['/blog', '/blog/p/2', '/blog/p/4']);
+    expect(listings.map((page) => page.pagination!.pageNumber)).toEqual([1, 2, 3]);
+    expect(listings[1]!.pagination).toMatchObject({ totalPages: 3, nextUrl: '/blog/p/4' });
+    expect(listings[2]!.pagination).toMatchObject({
+      prevUrl: '/blog/p/2',
+      urls: ['/blog', '/blog/p/2', '/blog/p/4'],
+    });
+    // The clashing page is one of the listed posts too, so five items on three pages
+    expect(listings.flatMap((page) => page.pagination!.items)).toHaveLength(5);
+    expect(pages.filter((page) => page.url === '/blog/p/3')).toEqual([clash]);
+    expect(warnings).toEqual([
+      'Pagination of blog/index.md would use the URL /blog/p/3, which another page already has; its page URLs skip that number',
+    ]);
   });
 
   it('skips a generated page that would write the file of a real page', async () => {

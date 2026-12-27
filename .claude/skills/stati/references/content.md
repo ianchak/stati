@@ -95,6 +95,12 @@ guaranteed by the checked source. Use actual `page.url` / navigation URLs in
 templates, and inspect output and host resolution. Do not derive route strings
 from titles or assume all pages are directory-style `index.html`.
 
+Each output file gets one page. When two Markdown files would write the same one
+(`blog.md` and `blog/index.md`, or a `permalink` naming a taken URL), the build
+warns with both file names and builds only the last in path order, except that a
+URL not ending in `/index` wins, so `index.md` keeps `/` over `index/index.md`
+(URL `/index`). The other page is in no listing, navigation, search or sitemap.
+
 `permalink` overrides the URL as a string; it is not a redirect or an additional
 alias route. Use unique, safe internal paths and test the output file and link.
 Do not include query strings, fragments, or a full external URL as a content
@@ -111,7 +117,9 @@ pretty URLs to actual files.
 Verify both `/about` and intended trailing-slash variants on the target host.
 From core 1.29, `stati build` deletes the HTML of pages that no longer exist
 (only files its cache manifest records); on older versions use a clean
-production build after deleting or renaming routes.
+production build after deleting or renaming routes. A page renamed only in
+letter case has its file and folders renamed to match on case-insensitive file
+systems.
 
 ## Markdown behavior
 
@@ -271,7 +279,9 @@ not tracked; prefer `stati.collection`.
 **Pagination:** `paginate: 10` or `paginate: { size: 10, path: 'page' }` on a page
 with a collection splits `recentPages`: page 1 keeps the URL (`/blog`), later
 pages are `/blog/page/2` (`/blog/page/2/` when the URL has a trailing slash;
-`/page/2` for the root). Templates read `stati.pagination`: `pageNumber`,
+`/page/2` for the root). A number whose URL another page has is skipped with a
+warning, so link through `urls`, `prevUrl` and `nextUrl` rather than building
+URLs from `pageNumber`. Templates read `stati.pagination`: `pageNumber`,
 `totalPages` (≥ 1), `items`, `prevUrl`, `nextUrl`, `urls`. Later pages reuse the
 first page's layout (including `index.eta`), Markdown and frontmatter.
 

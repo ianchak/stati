@@ -8,7 +8,13 @@ import type {
   PaginationData,
   StatiConfig,
 } from '../types/index.js';
-import { getPageOutputFile, isPageUrlInsideOutput, resolveSrcDir, slugify } from './utils/index.js';
+import {
+  getPageOutputFile,
+  isPageUrlInsideOutput,
+  resolveSrcDir,
+  slugify,
+  stripTrailingSlash,
+} from './utils/index.js';
 import { findCollectionPath, getCollections, resolveCollectionPath } from './collections.js';
 
 /**
@@ -154,17 +160,24 @@ export function getPaginationUrl(baseUrl: string, path: string, pageNumber: numb
  * @param baseUrl - URL of the first page
  * @param items - Everything the listing shows, in order
  * @param settings - Page size and URL segment
+ * @param claim - Reserves the URL of a later page; a URL it refuses is passed over, and the
+ *   page takes the URL of the next number
  * @returns One entry per page; there is always at least one
  */
 export function paginateItems(
   baseUrl: string,
   items: readonly PageModel[],
   settings: PaginationSettings,
+  claim: (url: string) => boolean = () => true,
 ): PaginationData[] {
   const totalPages = Math.max(1, Math.ceil(items.length / settings.size));
-  const urls = Array.from({ length: totalPages }, (_, i) =>
-    getPaginationUrl(baseUrl, settings.path, i + 1),
-  );
+  const urls = [baseUrl];
+  for (let number = 2; urls.length < totalPages; number++) {
+    const url = getPaginationUrl(baseUrl, settings.path, number);
+    if (claim(url)) {
+      urls.push(url);
+    }
+  }
   return urls.map((_, i) => ({
     pageNumber: i + 1,
     totalPages,
@@ -277,8 +290,10 @@ function groupByField(
  *   `generate.paginate`, gets one more page per additional slice of its items.
  *
  * Generated and pagination pages are virtual: they are never collection members and are left
- * out of navigation, search and RSS unless they opt in. A virtual page whose URL or output
- * file is already taken is skipped with a warning.
+ * out of navigation, search and RSS unless they opt in. Every page of the result writes its own
+ * output file: of loaded pages that would write the same one, one is kept, a generated page
+ * whose file is taken is skipped, and a listing numbers its page URLs around taken ones, each
+ * with a warning.
  *
  * @param loaded - Pages loaded from Markdown files
  * @param config - Stati configuration
@@ -304,7 +319,7 @@ export async function expandPages(
   };
 
   const templates: Array<{ page: PageModel; param: string; path: string }> = [];
-  const pages: PageModel[] = [];
+  const markdownPages: PageModel[] = [];
   for (const page of loaded) {
     if (!isPageUrlInsideOutput(page.url)) {
       warnOnce(
@@ -314,7 +329,7 @@ export async function expandPages(
     }
     const param = getTemplateParam(page);
     if (param === undefined) {
-      pages.push(page);
+      markdownPages.push(page);
     } else if (!PARAM_NAME_PATTERN.test(param)) {
       warnOnce(
         `${label(page)}: "${param}" is not a valid template parameter (use letters, digits, - and _, such as [tag].md); the file is skipped`,
@@ -323,6 +338,10 @@ export async function expandPages(
       templates.push({ page, param, path: label(page) });
     }
   }
+
+  // The file each page is written to; a permalink without a leading slash gets one
+  const outputFileOf = (url: string) => join(sep, getPageOutputFile(url)).replace(/\\/g, '/');
+  const pages = dropOverwrittenPages(markdownPages, outputFileOf, label, warnOnce);
 
   const collections = getCollections(pages);
 
@@ -341,26 +360,19 @@ export async function expandPages(
     }
   }
 
-  // Output files taken so far, with the URL that writes each. A later page that would write
-  // one is skipped: /tags/ and /tags/index both write tags/index.html.
-  const outputFileOf = (url: string) => join(sep, getPageOutputFile(url)).replace(/\\/g, '/');
-  const taken = new Map<string, string>();
-  for (const page of pages) {
-    const file = outputFileOf(page.url);
-    if (!taken.has(file)) {
-      taken.set(file, page.url);
-    }
-  }
-  const claim = (url: string, what: string): boolean => {
+  // Output files taken so far, with the URL that writes each. A virtual page that would write
+  // one is not built: /tags/ and /tags/index both write tags/index.html.
+  const taken = new Map(pages.map((page) => [outputFileOf(page.url), page.url]));
+  const claim: Claim = (url, what, outcome = 'it is skipped') => {
     const file = outputFileOf(url);
     const owner = taken.get(file);
     if (owner === url) {
-      warnOnce(`${what} would use the URL ${url}, which another page already has; it is skipped`);
+      warnOnce(`${what} would use the URL ${url}, which another page already has; ${outcome}`);
       return false;
     }
     if (owner !== undefined) {
       warnOnce(
-        `${what} would use the URL ${url}, which writes the same file as ${owner} (${file.slice(1)}); it is skipped`,
+        `${what} would use the URL ${url}, which writes the same file as ${owner} (${file.slice(1)}); ${outcome}`,
       );
       return false;
     }
@@ -527,12 +539,62 @@ export async function expandPages(
 }
 
 /**
+ * Reserves the output file of a virtual page. Returns false, and warns with `what` and
+ * `outcome`, when another page writes it.
+ */
+type Claim = (url: string, what: string, outcome?: string) => boolean;
+
+/**
+ * Leaves one page per output file among the pages loaded from Markdown, so a page that would be
+ * written over is in no list either. The page kept is the last in path order, the one whose file
+ * a build wrote last, except that a URL not ending in `/index` comes first: `index.md` keeps the
+ * home page from `index/index.md`.
+ *
+ * @param pages - Loaded pages without templates, in path order
+ * @param outputFileOf - The output file of a URL
+ * @param label - Source-relative path of a page
+ * @param warn - Reports each page left out
+ * @returns The pages to build, in path order
+ */
+function dropOverwrittenPages(
+  pages: PageModel[],
+  outputFileOf: (url: string) => string,
+  label: (page: PageModel) => string,
+  warn: (message: string) => void,
+): PageModel[] {
+  const rank = (page: PageModel) => (page.url.endsWith('/index') ? 0 : 1);
+
+  const kept = new Map<string, PageModel>();
+  for (const page of pages) {
+    const file = outputFileOf(page.url);
+    const other = kept.get(file);
+    if (other === undefined || rank(page) >= rank(other)) {
+      kept.set(file, page);
+    }
+  }
+
+  return pages.filter((page) => {
+    const file = outputFileOf(page.url);
+    const winner = kept.get(file)!;
+    if (winner === page) {
+      return true;
+    }
+    const clash =
+      page.url === winner.url
+        ? `${label(page)} and ${label(winner)} both have the URL ${page.url}`
+        : `${label(page)} (URL ${page.url}) and ${label(winner)} (URL ${winner.url}) both write ${file.slice(1)}`;
+    warn(`${clash}; only ${label(winner)} is built. Give each page its own URL.`);
+    return false;
+  });
+}
+
+/**
  * Sets the first page's pagination data and creates the pages after it.
  *
  * @param page - The first page, which keeps its URL
  * @param items - Everything the listing shows, in order
  * @param settings - Page size and URL segment
- * @param claim - Reserves a URL, or reports that it is taken
+ * @param claim - Reserves a URL, or reports that it is taken; the page URLs skip taken ones
  * @param where - Source label for warnings
  * @param collectionPath - Collection the later pages read; generated pages carry their own
  * @returns The pages after the first
@@ -541,26 +603,25 @@ function paginatePage(
   page: PageModel,
   items: readonly PageModel[],
   settings: PaginationSettings,
-  claim: (url: string, what: string) => boolean,
+  claim: Claim,
   where: string,
   collectionPath?: string,
 ): PageModel[] {
-  const [first, ...rest] = paginateItems(page.url, items, settings);
+  const [first, ...rest] = paginateItems(page.url, items, settings, (url) =>
+    claim(url, `Pagination of ${where}`, 'its page URLs skip that number'),
+  );
   page.pagination = first!;
 
   const later: PageModel[] = [];
   for (const pagination of rest) {
     const url = pagination.urls[pagination.pageNumber - 1]!;
-    if (!claim(url, `Page ${pagination.pageNumber} of ${where}`)) {
-      continue;
-    }
     const frontMatter = copyValue(page.frontMatter) as FrontMatter;
     if (collectionPath !== undefined) {
       frontMatter.collection = collectionPath;
     }
     later.push({
       ...page,
-      slug: url.length > 1 && url.endsWith('/') ? url.slice(0, -1) : url,
+      slug: stripTrailingSlash(url),
       url,
       frontMatter,
       pagination,

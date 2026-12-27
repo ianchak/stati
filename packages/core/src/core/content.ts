@@ -130,5 +130,6 @@ function computeUrl(slug: string, frontMatter: Record<string, unknown>): string 
     return frontMatter.permalink;
   }
 
-  return slug.replace(/\/index$/, '/');
+  // computeSlug already leaves index.md out; a folder named index keeps its name
+  return slug;
 }
