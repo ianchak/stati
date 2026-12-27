@@ -2,7 +2,8 @@
  * RSS feed generation tests
  */
 
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { join } from 'node:path';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { generateRSSFeed, generateRSSFeeds } from '../../src/rss/generator.js';
 import type { PageModel } from '../../src/types/content.js';
 import type { StatiConfig } from '../../src/types/config.js';
@@ -66,6 +67,97 @@ describe('RSS Feed Generation', () => {
     ] as PageModel[];
   });
 
+  describe('source path patterns', () => {
+    const project = join(process.cwd(), 'my-blog');
+    const sources = ['about.md', 'index.md', 'blog/index.md', 'blog/hello.md', 'drafts/secret.md'];
+    let pages: PageModel[];
+
+    const pageFrom = (sourcePath: string, title: string): PageModel => ({
+      slug: title,
+      url: `/${title}`,
+      content: '',
+      frontMatter: { title },
+      sourcePath,
+    });
+
+    const selected = (patterns: Partial<RSSFeedConfig>, list = pages): string[] => {
+      const { xml } = generateRSSFeed(list, baseConfig, { ...baseFeedConfig, ...patterns });
+      return [...xml.matchAll(/<item>\s*<title>([^<]*)<\/title>/g)]
+        .map((match) => match[1]!)
+        .sort();
+    };
+
+    beforeEach(() => {
+      vi.spyOn(process, 'cwd').mockReturnValue(project);
+      // As a build loads them: absolute source paths
+      pages = sources.map((source) => pageFrom(join(project, 'site', source), source));
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('matches patterns against the path from the source directory', () => {
+      expect(selected({ contentPatterns: ['blog/**'] })).toEqual([
+        'blog/hello.md',
+        'blog/index.md',
+      ]);
+      expect(selected({ contentPatterns: ['blog'] })).toEqual(['blog/hello.md', 'blog/index.md']);
+      expect(selected({ contentPatterns: ['*.md'] })).toEqual(['about.md', 'index.md']);
+      expect(selected({ contentPatterns: ['*/index.md'] })).toEqual(['blog/index.md']);
+      expect(selected({ excludePatterns: ['drafts/**', 'blog'] })).toEqual([
+        'about.md',
+        'index.md',
+      ]);
+    });
+
+    it('does not count the folders above the project', () => {
+      expect(selected({ contentPatterns: ['**/my-blog/**'] })).toEqual([]);
+      expect(selected({ excludePatterns: ['**/my-blog/**'] })).toHaveLength(sources.length);
+    });
+
+    it('keeps the results of patterns that start with **/', () => {
+      const posts = ['blog/hello.md', 'blog/index.md'];
+      expect(selected({ contentPatterns: ['**/blog/**'] })).toEqual(posts);
+      expect(selected({ contentPatterns: ['**/site/blog/**'] })).toEqual(posts);
+      expect(selected({ contentPatterns: ['**\\site\\blog\\*.md'] })).toEqual(posts);
+    });
+
+    it('matches absolute patterns against the absolute path', () => {
+      expect(selected({ contentPatterns: [join(project, 'site', 'blog')] })).toEqual([
+        'blog/hello.md',
+        'blog/index.md',
+      ]);
+      expect(selected({ excludePatterns: [join(project, 'site', 'drafts', '**')] })).not.toContain(
+        'drafts/secret.md',
+      );
+    });
+
+    it('matches from a source directory set in the config', () => {
+      baseConfig.srcDir = 'src/content';
+      const nested = [pageFrom(join(project, 'src', 'content', 'blog', 'a.md'), 'a')];
+
+      expect(selected({ contentPatterns: ['blog/*.md'] }, nested)).toEqual(['a']);
+      expect(selected({ contentPatterns: ['**/src/content/**'] }, nested)).toEqual(['a']);
+    });
+
+    it('matches from a source directory outside the project', () => {
+      baseConfig.srcDir = '../shared';
+      const shared = [pageFrom(join(project, '..', 'shared', 'blog', 'a.md'), 'a')];
+
+      expect(selected({ contentPatterns: ['blog/*.md'] }, shared)).toEqual(['a']);
+      expect(selected({ contentPatterns: ['**/shared/blog/**'] }, shared)).toEqual(['a']);
+    });
+
+    it('matches the source path as given for a page outside the source directory', () => {
+      const added = [pageFrom('/content/virtual/a.md', 'a')];
+
+      expect(selected({ contentPatterns: ['**/virtual/**'] }, added)).toEqual(['a']);
+      expect(selected({ contentPatterns: ['/content/**'] }, added)).toEqual(['a']);
+      expect(selected({ excludePatterns: ['**/content/**'] }, added)).toEqual([]);
+    });
+  });
+
   describe('generateRSSFeed', () => {
     it('should generate basic RSS feed with all pages', () => {
       const result = generateRSSFeed(samplePages, baseConfig, baseFeedConfig);
@@ -107,7 +199,7 @@ describe('RSS Feed Generation', () => {
     });
 
     it('should filter pages by contentPatterns', () => {
-      baseFeedConfig.contentPatterns = ['site/blog/**'];
+      baseFeedConfig.contentPatterns = ['blog/**'];
 
       const result = generateRSSFeed(samplePages, baseConfig, baseFeedConfig);
 
@@ -128,7 +220,7 @@ describe('RSS Feed Generation', () => {
 
     // Feed patterns match the source path by prefix, like the sitemap patterns
     it('contentPatterns: a pattern without wildcards also selects the files below it', () => {
-      baseFeedConfig.contentPatterns = ['site/blog'];
+      baseFeedConfig.contentPatterns = ['blog'];
 
       const result = generateRSSFeed(samplePages, baseConfig, baseFeedConfig);
 
@@ -137,8 +229,8 @@ describe('RSS Feed Generation', () => {
     });
 
     it('excludePatterns: a pattern without wildcards also leaves out the files below it', () => {
-      baseFeedConfig.contentPatterns = ['site'];
-      baseFeedConfig.excludePatterns = ['site/blog'];
+      baseFeedConfig.contentPatterns = ['**'];
+      baseFeedConfig.excludePatterns = ['blog'];
 
       const result = generateRSSFeed(samplePages, baseConfig, baseFeedConfig);
 
@@ -147,7 +239,7 @@ describe('RSS Feed Generation', () => {
     });
 
     it('skips a pattern that is not a valid glob with a warning that names the feed', () => {
-      baseFeedConfig.contentPatterns = ['site/[blog*', 'site/blog/**'];
+      baseFeedConfig.contentPatterns = ['[blog*', 'blog/**'];
       baseFeedConfig.excludePatterns = ['**/[x?'];
       const warning = vi.fn();
       const logger = { warning } as unknown as Logger;
@@ -157,7 +249,7 @@ describe('RSS Feed Generation', () => {
       expect(result.itemCount).toBe(2);
       expect(warning).toHaveBeenCalledTimes(2);
       expect(warning).toHaveBeenCalledWith(
-        'Ignoring invalid pattern "site/[blog*" in the contentPatterns of RSS feed \'feed.xml\': Unclosed character class at position 5',
+        'Ignoring invalid pattern "[blog*" in the contentPatterns of RSS feed \'feed.xml\': Unclosed character class at position 0',
       );
       expect(warning).toHaveBeenCalledWith(
         expect.stringContaining('"**/[x?" in the excludePatterns of RSS feed \'feed.xml\''),
@@ -528,7 +620,7 @@ describe('RSS Feed Generation', () => {
         filename: 'blog.xml',
         title: 'Blog Feed',
         description: 'Blog posts only',
-        contentPatterns: ['site/blog/**'],
+        contentPatterns: ['blog/**'],
       };
 
       baseConfig.rss = {
@@ -552,7 +644,7 @@ describe('RSS Feed Generation', () => {
     it('should leave out generated and pagination pages', () => {
       baseConfig.rss = {
         enabled: true,
-        feeds: [{ ...baseFeedConfig, contentPatterns: ['site/blog/**'] }],
+        feeds: [{ ...baseFeedConfig, contentPatterns: ['blog/**'] }],
       };
       const tagPage = {
         slug: '/blog/tags/tech',
@@ -608,7 +700,7 @@ describe('RSS Feed Generation', () => {
       const filter = vi.fn(() => true);
       baseConfig.rss = {
         enabled: true,
-        feeds: [{ ...baseFeedConfig, contentPatterns: ['site/blog/**'], filter }],
+        feeds: [{ ...baseFeedConfig, contentPatterns: ['blog/**'], filter }],
       };
       const page = (slug: string, draft: unknown) =>
         ({
@@ -997,7 +1089,7 @@ describe('RSS Feed Generation', () => {
     });
 
     it('should filter and exclude patterns', () => {
-      baseFeedConfig.contentPatterns = ['site/**'];
+      baseFeedConfig.contentPatterns = ['**'];
       baseFeedConfig.excludePatterns = ['**/about.md'];
 
       const result = generateRSSFeed(samplePages, baseConfig, baseFeedConfig);
