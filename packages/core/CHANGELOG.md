@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.19
+
+### Patch Changes
+
+- 76eae2c: resolve URL collisions, trailing slashes and case-only renames
+
 ## 2.11.18
 
 ### Patch Changes
