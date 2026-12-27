@@ -792,9 +792,9 @@ More content.
       const toc = extractToc(content, md);
 
       expect(toc).toHaveLength(3);
-      expect(toc[0]).toEqual({ id: 'introduction', text: 'Introduction', level: 2 });
-      expect(toc[1]).toEqual({ id: 'getting-started', text: 'Getting Started', level: 2 });
-      expect(toc[2]).toEqual({ id: 'installation', text: 'Installation', level: 3 });
+      expect(toc[0]).toMatchObject({ id: 'introduction', text: 'Introduction', level: 2 });
+      expect(toc[1]).toMatchObject({ id: 'getting-started', text: 'Getting Started', level: 2 });
+      expect(toc[2]).toMatchObject({ id: 'installation', text: 'Installation', level: 3 });
     });
 
     it('should return same TOC as renderMarkdown', async () => {
@@ -808,7 +808,8 @@ More content.
       const tocOnly = extractToc(content, md);
       const renderResult = renderMarkdown(content, md);
 
-      expect(tocOnly).toEqual(renderResult.toc);
+      expect(tocOnly).toMatchObject(renderResult.toc);
+      expect(tocOnly).toHaveLength(renderResult.toc.length);
     });
 
     it('should not include h1 in TOC', async () => {
@@ -907,6 +908,122 @@ Even more content with **bold** and *italic* text.`;
       expect(toc).toHaveLength(3);
       // Verify we got valid TOC data
       expect(toc.every((entry) => entry.id && entry.text && entry.level)).toBe(true);
+    });
+  });
+
+  describe('heading anchor ids', () => {
+    // Stands in for markdown-it-attrs: a trailing {#id} on a heading becomes its id attribute
+    const withHeadingIds: StatiConfig = {
+      ...baseConfig,
+      markdown: {
+        configure: (md) => {
+          md.core.ruler.push('test_heading_ids', (state) => {
+            state.tokens.forEach((token, index) => {
+              const inline = state.tokens[index + 1];
+              if (token.type !== 'heading_open' || !inline?.children) return;
+              const last = inline.children.at(-1);
+              const match = last?.type === 'text' ? / *\{#([^}]*)\}$/.exec(last.content) : null;
+              if (!last || !match) return;
+              token.attrSet('id', match[1]!);
+              last.content = last.content.slice(0, match.index);
+            });
+          });
+        },
+      },
+    };
+
+    const htmlIds = (html: string) => [...html.matchAll(/ id="([^"]*)"/g)].map((match) => match[1]);
+
+    it('never generates an id another heading already has', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+
+      const { html, toc } = renderMarkdown('## Foo\n\n## Foo\n\n## Foo 1\n\n## Foo', md);
+
+      expect(toc.map((entry) => entry.id)).toEqual(['foo', 'foo-1', 'foo-1-1', 'foo-2']);
+      expect(htmlIds(html)).toEqual(['foo', 'foo-1', 'foo-1-1', 'foo-2']);
+    });
+
+    it('stays clear of ids in raw HTML, but not of ones in comments', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+      const content = [
+        '## Raw',
+        '## Inline',
+        '## Commented',
+        '<h2 id="raw">Raw HTML heading</h2>',
+        'Text with <a id="inline"></a> an anchor.',
+        '<!-- <div id="commented"></div> -->',
+      ].join('\n\n');
+
+      const { toc } = renderMarkdown(content, md);
+
+      expect(toc.map((entry) => entry.id)).toEqual(['raw-1', 'inline-1', 'commented']);
+    });
+
+    it('keeps an id the heading already has', async () => {
+      const md = await createMarkdownProcessor(withHeadingIds);
+
+      const { html, toc } = renderMarkdown('## Custom {#custom-id}', md);
+
+      expect(html).toContain('<h2 id="custom-id">Custom</h2>');
+      expect(toc).toEqual([{ id: 'custom-id', text: 'Custom', level: 2 }]);
+    });
+
+    it('generates no id that a later heading or an h1 sets itself', async () => {
+      const md = await createMarkdownProcessor(withHeadingIds);
+      const content = '# Title {#intro}\n\n## Intro\n\n## Setup\n\n## Install {#setup}';
+
+      const { toc } = renderMarkdown(content, md);
+
+      expect(toc.map((entry) => entry.id)).toEqual(['intro-1', 'setup-1', 'setup']);
+    });
+
+    it('generates an id for a heading whose id attribute is empty', async () => {
+      const md = await createMarkdownProcessor(withHeadingIds);
+
+      const { toc } = renderMarkdown('## Empty {#}', md);
+
+      expect(toc[0]?.id).toBe('empty');
+    });
+
+    it('leaves inline HTML out of the id and the text', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+      const content =
+        '## Hello <em>World</em>\n\n## <a name="x"></a> Anchored\n\n## Two<br />lines\n\n## <span></span>';
+
+      const { html, toc } = renderMarkdown(content, md);
+
+      expect(toc.map(({ id, text }) => [id, text])).toEqual([
+        ['hello-world', 'Hello World'],
+        ['anchored', 'Anchored'],
+        ['two-lines', 'Two lines'],
+        ['heading', ''],
+      ]);
+      expect(html).toContain('<h2 id="hello-world">Hello <em>World</em></h2>');
+    });
+
+    it('counts the line breaks of a setext heading as spaces', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+
+      const { toc } = renderMarkdown('Line one\nLine two\\\nLine three\n---', md);
+
+      expect(toc[0]).toMatchObject({
+        id: 'line-one-line-two-line-three',
+        text: 'Line one Line two Line three',
+      });
+    });
+
+    it('gives the source lines of each heading to extractToc only', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+      const content = 'Intro\n\n## One\n\nTwo\n---\n';
+
+      expect(extractToc(content, md).map((entry) => entry.sourceLines)).toEqual([
+        [2, 3],
+        [4, 6],
+      ]);
+      expect(renderMarkdown(content, md).toc.map((entry) => Object.keys(entry))).toEqual([
+        ['id', 'text', 'level'],
+        ['id', 'text', 'level'],
+      ]);
     });
   });
 

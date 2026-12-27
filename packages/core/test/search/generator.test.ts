@@ -17,8 +17,14 @@ import {
   writeSearchIndex,
   computeSearchIndexFilename,
 } from '../../src/search/generator.js';
+import {
+  createMarkdownProcessor,
+  extractToc,
+  type MarkdownSourceEnv,
+  type TocHeading,
+} from '../../src/core/markdown.js';
 import type { SearchConfig, SearchIndex } from '../../src/types/search.js';
-import type { FrontMatter, PageModel, TocEntry } from '../../src/types/content.js';
+import type { FrontMatter, PageModel } from '../../src/types/content.js';
 import type { Logger } from '../../src/types/logging.js';
 
 // Mock fs-extra functions
@@ -206,7 +212,7 @@ describe('extractSectionsFromMarkdown', () => {
   };
 
   it('creates page-level document', () => {
-    const toc: TocEntry[] = [];
+    const toc: TocHeading[] = [];
     const markdown = '# Page Title\n\nIntroduction text.';
     const docs = extractSectionsFromMarkdown(
       toc,
@@ -229,9 +235,9 @@ describe('extractSectionsFromMarkdown', () => {
   });
 
   it('extracts heading sections', () => {
-    const toc: TocEntry[] = [
-      { id: 'section-one', text: 'Section One', level: 2 },
-      { id: 'subsection', text: 'Subsection', level: 3 },
+    const toc: TocHeading[] = [
+      { id: 'section-one', text: 'Section One', level: 2, sourceLines: [4, 5] },
+      { id: 'subsection', text: 'Subsection', level: 3, sourceLines: [8, 9] },
     ];
     const markdown = `# Page Title
 
@@ -269,7 +275,7 @@ Content of subsection.`;
   });
 
   it('ignores headings outside configured levels', () => {
-    const toc: TocEntry[] = [{ id: 'h4', text: 'H4 Heading', level: 4 }];
+    const toc: TocHeading[] = [{ id: 'h4', text: 'H4 Heading', level: 4, sourceLines: [2, 3] }];
     const markdown = `# Title
 
 #### H4 Heading
@@ -288,7 +294,7 @@ Content`;
   });
 
   it('includes tags when provided', () => {
-    const toc: TocEntry[] = [];
+    const toc: TocHeading[] = [];
     const markdown = '# Title\n\nContent';
     const tags = ['tag1', 'tag2'] as const;
     const docs = extractSectionsFromMarkdown(toc, markdown, '/test', 'Test', tags, defaultConfig);
@@ -298,7 +304,7 @@ Content`;
 
   it('truncates content to maxContentLength', () => {
     const longContent = 'A'.repeat(2000);
-    const toc: TocEntry[] = [{ id: 'section', text: 'Section', level: 2 }];
+    const toc: TocHeading[] = [{ id: 'section', text: 'Section', level: 2, sourceLines: [0, 1] }];
     const markdown = `## Section\n\n${longContent}`;
     const config: SearchConfig = { ...defaultConfig, maxContentLength: 100 };
     const docs = extractSectionsFromMarkdown(toc, markdown, '/test', 'Test', undefined, config);
@@ -452,7 +458,7 @@ describe('generateSearchIndex', () => {
     url: string,
     title: string,
     markdownContent: string,
-    toc: TocEntry[] = [],
+    toc: TocHeading[] = [],
     draft = false,
   ) => ({
     page: createPage(url, title, draft),
@@ -648,12 +654,12 @@ describe('search.fields', () => {
       content: '',
       frontMatter: { title: 'Story', ...frontMatter } as FrontMatter,
     });
-    const searchable = (p: PageModel, markdown: string, toc: TocEntry[] = []) => ({
+    const searchable = (p: PageModel, markdown: string, toc: TocHeading[] = []) => ({
       page: p,
       toc,
       markdownContent: markdown,
     });
-    const toc: TocEntry[] = [{ id: 'part', text: 'Part', level: 2 }];
+    const toc: TocHeading[] = [{ id: 'part', text: 'Part', level: 2, sourceLines: [2, 3] }];
     const markdown = 'Intro.\n\n## Part\n\nDetails.';
 
     it('puts the fields on the page-level document only', () => {
@@ -1122,9 +1128,9 @@ describe('extractSectionsFromMarkdown edge cases', () => {
   };
 
   it('skips empty sections', () => {
-    const toc: TocEntry[] = [
-      { id: 'empty-section', text: 'Empty Section', level: 2 },
-      { id: 'filled-section', text: 'Filled Section', level: 2 },
+    const toc: TocHeading[] = [
+      { id: 'empty-section', text: 'Empty Section', level: 2, sourceLines: [0, 1] },
+      { id: 'filled-section', text: 'Filled Section', level: 2, sourceLines: [4, 5] },
     ];
     // Section with only whitespace should be skipped
     const markdown = `## Empty Section
@@ -1153,7 +1159,9 @@ This has actual content.`;
   });
 
   it('handles heading with markdown formatting in text', () => {
-    const toc: TocEntry[] = [{ id: 'bold-heading', text: 'Bold Heading', level: 2 }];
+    const toc: TocHeading[] = [
+      { id: 'bold-heading', text: 'Bold Heading', level: 2, sourceLines: [0, 1] },
+    ];
     const markdown = `## **Bold Heading**
 
 Content here.`;
@@ -1172,7 +1180,7 @@ Content here.`;
   });
 
   it('handles TOC entries with no matching headings in content', () => {
-    const toc: TocEntry[] = [{ id: 'missing-heading', text: 'Missing Heading', level: 2 }];
+    const toc: TocHeading[] = [{ id: 'missing-heading', text: 'Missing Heading', level: 2 }];
     const markdown = `# Page Title
 
 Some content but no h2 headings.`;
@@ -1192,7 +1200,7 @@ Some content but no h2 headings.`;
   });
 
   it('uses default config values when not specified', () => {
-    const toc: TocEntry[] = [{ id: 'section', text: 'Section', level: 2 }];
+    const toc: TocHeading[] = [{ id: 'section', text: 'Section', level: 2, sourceLines: [0, 1] }];
     const markdown = `## Section
 
 Content`;
@@ -1212,7 +1220,7 @@ Content`;
   });
 
   it('omits tags property when no tags provided', () => {
-    const toc: TocEntry[] = [];
+    const toc: TocHeading[] = [];
     const markdown = '# Title';
     const config: SearchConfig = { enabled: true };
 
@@ -1222,12 +1230,154 @@ Content`;
   });
 
   it('omits tags property when empty array provided', () => {
-    const toc: TocEntry[] = [];
+    const toc: TocHeading[] = [];
     const markdown = '# Title';
     const config: SearchConfig = { enabled: true };
 
     const docs = extractSectionsFromMarkdown(toc, markdown, '/test', 'Test', [] as const, config);
 
     expect(docs[0]?.tags).toBeUndefined();
+  });
+});
+
+describe('search sections from real headings', () => {
+  const sectionsOf = async (markdown: string, config: SearchConfig = { enabled: true }) => {
+    const md = await createMarkdownProcessor({ site: { title: 'T', baseUrl: 'https://x.test' } });
+    return extractSectionsFromMarkdown(
+      extractToc(markdown, md),
+      markdown,
+      '/p',
+      'P',
+      undefined,
+      config,
+    ).map(({ anchor, heading, content }) => [anchor, heading, content]);
+  };
+
+  it('gives headings with the same text their own anchors', async () => {
+    const sections = await sectionsOf('## Example\n\nfirst\n\n## Example\n\nsecond');
+
+    expect(sections.slice(1)).toEqual([
+      ['example', 'Example', 'first'],
+      ['example-1', 'Example', 'second'],
+    ]);
+  });
+
+  it('ignores heading lines inside code fences', async () => {
+    const sections = await sectionsOf(
+      '## Usage\n\nbefore\n\n```md\n## Example\ncode\n```\n\nafter\n\n## Example\n\nreal',
+    );
+
+    expect(sections.slice(1)).toEqual([
+      ['usage', 'Usage', 'before after'],
+      ['example', 'Example', 'real'],
+    ]);
+  });
+
+  it('finds headings with inline markup, setext and quoted headings', async () => {
+    const sections = await sectionsOf(
+      [
+        'Intro',
+        '## See [the docs](/docs) & more',
+        'a',
+        'Setext *title*\n---',
+        'b',
+        '> ## Quoted',
+        '> c',
+        '## Closing hashes ##',
+        'd',
+      ].join('\n\n'),
+    );
+
+    expect(sections).toEqual([
+      ['', 'P', 'Intro'],
+      ['see-the-docs-and-more', 'See the docs & more', 'a'],
+      ['setext-title', 'Setext title', 'b'],
+      ['quoted', 'Quoted', 'c'],
+      ['closing-hashes', 'Closing hashes', 'd'],
+    ]);
+  });
+
+  it('splits sections the same whatever the line endings', async () => {
+    const sections = await sectionsOf('Intro\r\n\r\n## One\r\n\r\na\r\rTwo\r---\rb');
+
+    expect(sections).toEqual([
+      ['', 'P', 'Intro'],
+      ['one', 'One', 'a'],
+      ['two', 'Two', 'b'],
+    ]);
+  });
+
+  it('keeps headings of other levels in the section above them', async () => {
+    const sections = await sectionsOf('## A\n\na\n\n### B\n\nb', {
+      enabled: true,
+      headingLevels: [2],
+    });
+
+    expect(sections.slice(1)).toEqual([['a', 'A', 'a B b']]);
+  });
+
+  it('cuts sections from the source the parser read, not from the one it was given', async () => {
+    const md = await createMarkdownProcessor({
+      site: { title: 'T', baseUrl: 'https://x.test' },
+      markdown: {
+        // Stands in for an include plugin, which rewrites the source before it is parsed
+        configure: (md) => {
+          md.core.ruler.before('block', 'test_include', (state) => {
+            state.src = state.src.replace('@include', '## Included\n\nfrom the file');
+          });
+          // And for a plugin that parses a fragment of its own with the page's env
+          md.core.ruler.after('block', 'test_fragment', (state) => {
+            if (state.src !== 'fragment') state.md.parse('fragment', state.env);
+          });
+        },
+      },
+    });
+    const env: MarkdownSourceEnv = {};
+    const content = '@include\n\n## Own\n\nown text';
+
+    const docs = extractSectionsFromMarkdown(
+      extractToc(content, md, env),
+      env.parsedSource ?? content,
+      '/p',
+      'P',
+      undefined,
+      { enabled: true },
+    );
+
+    expect(docs.slice(1).map((doc) => [doc.anchor, doc.content])).toEqual([
+      ['included', 'from the file'],
+      ['own', 'own text'],
+    ]);
+  });
+
+  it('names a section after the page when its heading has no text', async () => {
+    const md = await createMarkdownProcessor({ site: { title: 'T', baseUrl: 'https://x.test' } });
+    const content = '## <img src="logo.svg">\n\ntext';
+
+    const docs = extractSectionsFromMarkdown(
+      extractToc(content, md),
+      content,
+      '/p',
+      'P',
+      undefined,
+      {
+        enabled: true,
+      },
+    );
+
+    expect(docs[1]).toMatchObject({ anchor: 'heading', heading: 'P', breadcrumb: 'P' });
+  });
+
+  it('makes no section for a TOC entry without source lines', () => {
+    const docs = extractSectionsFromMarkdown(
+      [{ id: 'a', text: 'A', level: 2 }],
+      '## A\n\na',
+      '/p',
+      'P',
+      undefined,
+      { enabled: true },
+    );
+
+    expect(docs.map((doc) => doc.anchor)).toEqual(['']);
   });
 });

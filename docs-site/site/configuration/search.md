@@ -83,7 +83,7 @@ search: {
 }
 ```
 
-Sections come from the heading anchors that `markdown.toc` creates. With `markdown: { toc: false }`, each page contributes only its page-level entry.
+Sections come from the headings in the table of contents and use the same [anchor IDs](/configuration/markdown#anchor-ids) as the page. A `## line` inside a code block is not a heading. With `markdown: { toc: false }`, each page contributes only its page-level entry.
 
 ## Front matter fields
 

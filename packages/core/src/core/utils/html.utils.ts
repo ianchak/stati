@@ -197,6 +197,9 @@ export function getAttribute(
   return attributes.find((attribute) => attribute.name === name);
 }
 
+/** The tag names {@link findHtmlTags} looks for, such as a `Set` of them */
+type TagNames = Pick<ReadonlySet<string>, 'has'>;
+
 /** Options for {@link findHtmlTags} */
 export interface FindHtmlTagsOptions {
   /** Find the closing tags of the named elements too, such as `</head>` */
@@ -207,11 +210,7 @@ export interface FindHtmlTagsOptions {
  * The tags of a page that are markup, in order, as {@link findHtmlTags} finds them. A generator,
  * so a caller looking for the first tag of a kind stops the scan there.
  */
-function* scanHtmlTags(
-  html: string,
-  names: ReadonlySet<string>,
-  findClosing: boolean,
-): Generator<HtmlTag> {
+function* scanHtmlTags(html: string, names: TagNames, findClosing: boolean): Generator<HtmlTag> {
   const tagName = new RegExp(HTML_TAG_NAME.source, 'y');
   // The closing tag of an element whose contents are text, found from where the scan is
   const findClose = (element: string, from: number): number => {
@@ -281,7 +280,7 @@ function* scanHtmlTags(
  */
 export function findHtmlTags(
   html: string,
-  names: ReadonlySet<string>,
+  names: TagNames,
   options: FindHtmlTagsOptions = {},
 ): HtmlTag[] {
   return [...scanHtmlTags(html, names, options.closing === true)];
