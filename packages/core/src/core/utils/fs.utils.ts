@@ -13,6 +13,7 @@ const {
   realpath: fseRealpath,
   readdir: fseReaddir,
   copyFile: fseCopyFile,
+  rename: fseRename,
 } = fse;
 
 /**
@@ -156,6 +157,39 @@ export async function readdir<T extends boolean = false>(
  */
 export async function copyFile(src: string, dest: string): Promise<void> {
   return wrapFsOperation('copy', fseCopyFile(src, dest), `${src} to ${dest}`);
+}
+
+/**
+ * Gives the files and folders of a path the letter case the path names them with. A file system
+ * that ignores letter case keeps the names a file was created with, so a page renamed from
+ * `About.md` to `about.md` would still be written to `About.html`. Each rename goes through a
+ * temporary name, which also renames on file systems that see no change in a case-only one.
+ *
+ * @param root - Folder the path is in; it is not renamed
+ * @param relativePath - Path below `root`, with forward slashes
+ */
+export async function matchLetterCase(root: string, relativePath: string): Promise<void> {
+  let folder = root;
+  for (const name of relativePath.split('/').filter(Boolean)) {
+    const entries = await readdir(folder);
+    const path = join(folder, name);
+    if (!entries.includes(name)) {
+      const current = entries.find((entry) => entry.toLowerCase() === name.toLowerCase());
+      if (current === undefined) {
+        return;
+      }
+      const from = join(folder, current);
+      const temporary = `${path}.stati-rename`;
+      await wrapFsOperation('rename', fseRename(from, temporary), from);
+      try {
+        await wrapFsOperation('rename', fseRename(temporary, path), path);
+      } catch (error) {
+        await fseRename(temporary, from);
+        throw error;
+      }
+    }
+    folder = path;
+  }
 }
 
 /**

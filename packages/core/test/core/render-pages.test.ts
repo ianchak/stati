@@ -159,6 +159,39 @@ describe('render pages', () => {
       });
     });
 
+    it('warns about the files a beforeAll hook makes two pages share', async () => {
+      const source = (name: string) => join(dir, 'site', name);
+      const pages = [
+        page('/about', { sourcePath: source('about.md') }),
+        page('/team', { sourcePath: source('team.md') }),
+      ];
+
+      await session(pages, {
+        config: {
+          hooks: {
+            beforeAll: ({ pages: list }) => {
+              // A page without a source file, and a URL changed to one that is taken
+              list.push({ ...page('/about'), sourcePath: undefined as unknown as string });
+              list[1]!.url = '/About';
+            },
+          },
+        },
+      });
+
+      expect(vi.mocked(logger.warning).mock.calls.map(([message]) => message)).toEqual([
+        'about.md (URL /about) and team.md (URL /About) write files that differ only in letter case, which Windows and macOS keep as one file. Give each page its own URL.',
+        'about.md (URL /about) and a page without a source file (URL /about) both write about.html, so one overwrites the other. Give each page its own URL.',
+      ]);
+    });
+
+    it('does not repeat after beforeAll what was reported before it', async () => {
+      await session([page('/About'), page('/about')], {
+        config: { hooks: { beforeAll: () => {} } },
+      });
+
+      expect(logger.warning).not.toHaveBeenCalled();
+    });
+
     it('writes the search index before any page renders and links its path', async () => {
       const result = await session([page('/')], {
         config: {

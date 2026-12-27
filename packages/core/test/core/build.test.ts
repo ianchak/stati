@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { build } from '../../src/core/build.js';
 import type { BuildOptions } from '../../src/core/build.js';
-import type { StatiConfig } from '../../src/types/index.js';
+import type { BuildContext, StatiConfig } from '../../src/types/index.js';
 import type { RSSFeedConfig } from '../../src/types/rss.js';
 import type * as SearchModule from '../../src/search/index.js';
 import { setEnv } from '../../src/env.js';
@@ -697,7 +697,7 @@ describe('build.ts', () => {
       await build({ logger });
 
       expect(logger.warning).toHaveBeenCalledWith(
-        expect.stringContaining('Could not remove the stale page /old.html'),
+        expect.stringContaining('Could not clean up the stale page /old.html'),
       );
       expect(mockSaveCacheManifest).toHaveBeenCalledWith(
         expect.any(String),
@@ -1602,11 +1602,17 @@ describe('build.ts', () => {
 
     it('should order pages that share a URL by source path', async () => {
       const about = mockPages[1]!;
-      mockLoadContent.mockResolvedValue([
-        { ...about, sourcePath: '/src/about/index.md' },
-        { ...about, sourcePath: '/src/about.md' },
-      ]);
-      mockLoadConfig.mockResolvedValue({ ...mockConfig, search: { enabled: true } });
+      // Two files can't share a URL, but a hook can add a page at one that is taken
+      mockLoadContent.mockResolvedValue([{ ...about, sourcePath: '/src/about/index.md' }]);
+      mockLoadConfig.mockResolvedValue({
+        ...mockConfig,
+        search: { enabled: true },
+        hooks: {
+          beforeAll: ({ pages }: BuildContext) => {
+            pages.push({ ...about, sourcePath: '/src/about.md' });
+          },
+        },
+      });
 
       await build();
 

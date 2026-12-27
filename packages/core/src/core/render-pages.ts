@@ -16,6 +16,7 @@ import {
   isNotFoundPage,
   isPathWithinDirectory,
   pathExists,
+  resolveSrcDir,
 } from './utils/index.js';
 import type { CompiledBundleInfo } from './utils/index.js';
 import { fillTextStats } from './reading-time.js';
@@ -26,6 +27,7 @@ import {
   type PageReads,
   type SummaryHasher,
 } from './collections.js';
+import { describeSharedOutputFiles } from './expand.js';
 import { extractToc, renderMarkdown } from './markdown.js';
 import { renderPage, type createTemplateEngine, type RenderResult } from './templates.js';
 import type { TemplateIndex } from './template-index.js';
@@ -218,6 +220,9 @@ export async function prepareRenderSession(options: RenderSessionOptions): Promi
 
   if (config.hooks?.beforeAll) {
     const buildContext: BuildContext = { config, pages };
+    const srcDir = resolveSrcDir(config);
+    // Reported while the pages were expanded
+    const reported = new Set(describeSharedOutputFiles(pages, srcDir));
     const endHookBeforeAll = recorder.startSpan('hookBeforeAllMs');
     await config.hooks.beforeAll(buildContext);
     endHookBeforeAll();
@@ -226,6 +231,12 @@ export async function prepareRenderSession(options: RenderSessionOptions): Promi
     if (config.isg?.enabled !== false) {
       for (const page of pages) {
         validatePageISGOverrides(page.frontMatter, page.sourcePath);
+      }
+    }
+    // The hook can add a page, or change a URL, so that two pages write one file
+    for (const message of describeSharedOutputFiles(pages, srcDir)) {
+      if (!reported.has(message)) {
+        logger.warning(message);
       }
     }
   }

@@ -286,3 +286,42 @@ describe('Navigation', () => {
     });
   });
 });
+
+describe('Navigation with trailing-slash URLs', () => {
+  const makePage = (url: string, title: string): PageModel => ({
+    slug: url,
+    url,
+    sourcePath: `/content${url}index.md`,
+    frontMatter: { title },
+    content: '',
+  });
+
+  it('makes one node for an index page and the pages below it', () => {
+    const nav = buildNavigation([
+      makePage('/', 'Home'),
+      makePage('/about/', 'About'),
+      makePage('/blog/', 'Blog'),
+      makePage('/blog/a/', 'A'),
+    ]);
+
+    expect(nav.map((node) => [node.title, node.url, node.path])).toEqual([
+      ['About', '/about/', '/about/'],
+      ['Blog', '/blog/', '/blog'],
+      ['Home', '/', '/'],
+    ]);
+    expect(nav[1]!.children!.map((node) => node.url)).toEqual(['/blog/a/']);
+  });
+
+  it('prefers the index page without the slash when both exist', () => {
+    const nav = buildNavigation([
+      makePage('/blog/', 'Slash'),
+      makePage('/blog', 'Plain'),
+      makePage('/blog/a', 'A'),
+    ]);
+
+    expect(nav.map((node) => [node.title, node.url, node.isCollection])).toEqual([
+      ['Plain', '/blog', true],
+      ['Slash', '/blog/', false],
+    ]);
+  });
+});

@@ -435,7 +435,11 @@ export interface PaginationData {
   prevUrl?: string;
   /** URL of the next page; absent on the last page */
   nextUrl?: string;
-  /** URL of every page of the listing, in order; `urls[0]` is the first page */
+  /**
+   * URL of every page of the listing, in order; `urls[0]` is the first page. A number whose URL
+   * another page has is skipped, so the number in a URL can be higher than the page's
+   * `pageNumber`.
+   */
   urls: string[];
 }
 

@@ -227,6 +227,16 @@ The page is left out of the navigation, or sits elsewhere in the tree than you e
 
 ---
 
+## A page is missing from the site
+
+**Cause:**
+Another file writes the same output file, such as `blog.md` next to `blog/index.md`, or two pages with one `permalink`. The build warns and names both files.
+
+**Solution:**
+Rename one of the files, or change its `permalink` (see [One page per file](/core-concepts/routing#one-page-per-file)).
+
+---
+
 ## Invalid characters in URLs
 
 **Cause:**

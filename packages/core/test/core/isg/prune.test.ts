@@ -1,5 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, mkdir, readdir, rm, writeFile, access, lstat, symlink } from 'node:fs/promises';
+import {
+  mkdtemp,
+  mkdir,
+  readdir,
+  rm,
+  writeFile,
+  access,
+  lstat,
+  symlink,
+  link,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pruneOrphanedPages } from '../../../src/core/isg/prune.js';
@@ -185,6 +195,40 @@ describe('pruneOrphanedPages', () => {
     await pruneOrphanedPages(manifest, new Set(['/about.html']), outDir);
 
     expect(Object.keys(manifest.entries)).toEqual(['/about.html']);
+    expect(await exists('about.html')).toBe(true);
+  });
+
+  it('renames the file and folder of a live page to their new letter case', async () => {
+    // blog/about.md became Blog/About.md. A case-insensitive file system writes the new page
+    // into the old file, which keeps its old names
+    await writeOutput('blog/about.html');
+    await writeOutput('Blog/About.html');
+    const manifest: CacheManifest = {
+      entries: {
+        '/blog/about.html': entry('/blog/about.html'),
+        '/Blog/About.html': entry('/Blog/About.html'),
+      },
+    };
+
+    const result = await pruneOrphanedPages(manifest, new Set(['/Blog/About.html']), outDir);
+
+    expect(result.failed).toEqual([]);
+    expect(Object.keys(manifest.entries)).toEqual(['/Blog/About.html']);
+    expect(await readdir(outDir)).toEqual(['Blog']);
+    expect(await readdir(join(outDir, 'Blog'))).toEqual(['About.html']);
+  });
+
+  it('keeps a stale name that is another link to the file of a live page', async () => {
+    await writeOutput('about.html');
+    // A second name for the file. Where names ignore letter case it already is one
+    await link(join(outDir, 'about.html'), join(outDir, 'About.html')).catch(() => {});
+    const manifest: CacheManifest = {
+      entries: { '/About.html': entry('/About.html') },
+    };
+
+    const result = await pruneOrphanedPages(manifest, new Set(['/about.html']), outDir);
+
+    expect(result).toEqual({ removed: [], failed: [] });
     expect(await exists('about.html')).toBe(true);
   });
 });

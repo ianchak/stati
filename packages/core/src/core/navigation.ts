@@ -55,13 +55,22 @@ export function buildNavigation(allPages: PageModel[]): NavNode[] {
 
   const navNodes: NavNode[] = [];
 
+  // The index page of each folder, at its URL or at its URL with a trailing slash
+  const indexPages = new Map<string, PageModel>();
+  for (const collectionPath of collections.keys()) {
+    const indexPage =
+      pages.find((p) => p.url === collectionPath) ??
+      pages.find((p) => p.url === `${collectionPath}/`);
+    if (collectionPath !== '/' && indexPage) {
+      indexPages.set(collectionPath, indexPage);
+    }
+  }
+
   // Process root-level pages
   if (collections.has('/')) {
-    const rootPages = collections.get('/')!.filter((page) => {
-      // Don't include pages that are index pages for other collections
-      const potentialCollectionPath = page.url;
-      return !collections.has(potentialCollectionPath) || page.url === '/';
-    });
+    // Don't include pages that are index pages for other collections
+    const folderPages = new Set(indexPages.values());
+    const rootPages = collections.get('/')!.filter((page) => !folderPages.has(page));
 
     for (const page of rootPages) {
       navNodes.push(createNavNodeFromPage(page));
@@ -71,8 +80,7 @@ export function buildNavigation(allPages: PageModel[]): NavNode[] {
   // Process collection directories
   for (const [collectionPath, collectionPages] of collections) {
     if (collectionPath !== '/') {
-      // Find the index page for this collection (if it exists)
-      const indexPage = pages.find((p) => p.url === collectionPath);
+      const indexPage = indexPages.get(collectionPath);
 
       // A folder without an index page links to the folder's URL. When that is the URL of the
       // 404 page, which navigation leaves out, list the folder's pages at the top level instead

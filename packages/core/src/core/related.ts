@@ -1,4 +1,5 @@
 import type { PageModel, RelatedPagesOptions } from '../types/index.js';
+import { stripTrailingSlash } from './utils/index.js';
 
 /** Pages `related()` returns when `limit` is not set. */
 const DEFAULT_RELATED_LIMIT = 3;
@@ -7,18 +8,11 @@ const DEFAULT_RELATED_LIMIT = 3;
 const DEFAULT_RELATED_FIELD = 'tags';
 
 /**
- * Drops the trailing slash of a page URL, so `/blog/post` and `/blog/post/` name the same page.
- */
-function normalizeUrl(url: string): string {
-  return url.length > 1 && url.endsWith('/') ? url.slice(0, -1) : url;
-}
-
-/**
  * The folder URL of a page: `/news/world/story` lives in `/news/world`, and a top-level page
  * in the root folder (`''`).
  */
 function folderOf(url: string): string {
-  const path = normalizeUrl(url);
+  const path = stripTrailingSlash(url);
   return path.slice(0, path.lastIndexOf('/'));
 }
 
@@ -43,10 +37,10 @@ function valuesOf(page: PageModel, field: string): Set<string> {
 /** The URL an `exclude` entry names: a URL string, or a page. Anything else names nothing. */
 function excludedUrl(entry: unknown): string | undefined {
   if (typeof entry === 'string') {
-    return normalizeUrl(entry);
+    return stripTrailingSlash(entry);
   }
   const url = (entry as { url?: unknown } | null | undefined)?.url;
-  return typeof url === 'string' ? normalizeUrl(url) : undefined;
+  return typeof url === 'string' ? stripTrailingSlash(url) : undefined;
 }
 
 /**
@@ -114,8 +108,8 @@ export function findRelatedPages(
 ): PageModel[] {
   const { limit, by, exclude, sameFolderBonus } = resolveOptions(options);
 
-  const target = normalizeUrl(String(url));
-  const current = pages.find((page) => normalizeUrl(page.url) === target);
+  const target = stripTrailingSlash(String(url));
+  const current = pages.find((page) => stripTrailingSlash(page.url) === target);
   if (!current) {
     return [];
   }
@@ -127,7 +121,7 @@ export function findRelatedPages(
 
   const scored: { page: PageModel; score: number }[] = [];
   for (const page of pages) {
-    const pageUrl = normalizeUrl(page.url);
+    const pageUrl = stripTrailingSlash(page.url);
     if (pageUrl === target || exclude.has(pageUrl)) {
       continue;
     }

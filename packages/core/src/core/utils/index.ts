@@ -11,6 +11,7 @@ export {
   ensureDir,
   remove,
   copyFile,
+  matchLetterCase,
   readdir,
   stat,
   lstat,
@@ -191,7 +192,13 @@ export {
 export type { HtmlTag, TagAttribute, FindHtmlTagsOptions } from './html.utils.js';
 
 // URL utilities
-export { normalizeUrlPath, resolveAbsoluteUrl, percentEncodeUrl, isValidUrl } from './url.utils.js';
+export {
+  normalizeUrlPath,
+  stripTrailingSlash,
+  resolveAbsoluteUrl,
+  percentEncodeUrl,
+  isValidUrl,
+} from './url.utils.js';
 
 // Date utilities
 export {

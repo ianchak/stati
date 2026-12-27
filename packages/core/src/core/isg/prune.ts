@@ -3,6 +3,7 @@ import type { CacheManifest } from '../../types/index.js';
 import {
   isPathWithinDirectory,
   lstat,
+  matchLetterCase,
   pathExists,
   readdir,
   realpath,
@@ -16,7 +17,7 @@ import {
 export interface PruneResult {
   /** Cache keys whose output file was deleted */
   removed: string[];
-  /** Output files that could not be deleted, with the reason */
+  /** Output files that could not be deleted or renamed, with the reason */
   failed: Array<{ key: string; message: string }>;
 }
 
@@ -29,13 +30,14 @@ export interface PruneResult {
  * that deleting it leaves empty. Only files the manifest records are deleted, so files from
  * the static directory or from other tools in the output directory stay. Nothing is deleted
  * outside the output directory, including through a folder that links to somewhere else, and
- * neither is a file that one of this build's pages writes under another path.
+ * neither is a file that one of this build's pages writes under another path. When that path
+ * differs only in letter case, the file and its folders are renamed to the page's.
  *
  * @param manifest - The cache manifest; orphaned entries are removed from it, except those
- *   whose file could not be deleted, so the next build tries again
+ *   whose file could not be deleted or renamed, so the next build tries again
  * @param liveKeys - Cache keys of this build's pages, rendered or served from the cache
  * @param outDir - The output directory
- * @returns The deleted outputs and the ones that could not be deleted
+ * @returns The deleted outputs and the ones that could not be deleted or renamed
  */
 export async function pruneOrphanedPages(
   manifest: CacheManifest,
@@ -50,6 +52,8 @@ export async function pruneOrphanedPages(
   // entry can name one of them by another path: through a linked folder, or in other letter
   // case after renaming About.md to about.md on a case-insensitive file system.
   let liveFiles: Set<string> | undefined;
+  // This build's cache keys by their lower-case form, to find a page renamed in letter case
+  const liveKeyByLowerCase = new Map([...liveKeys].map((key) => [key.toLowerCase(), key]));
   const isLiveFile = async (path: string): Promise<boolean> => {
     const id = await fileIdentity(path);
     if (id === undefined) {
@@ -86,12 +90,17 @@ export async function pruneOrphanedPages(
       ) {
         // Resolves links, so a folder linked to somewhere outside is left alone
         realRoot ??= await realpath(outRoot);
-        if (
-          isPathWithinDirectory(realRoot, await realpath(dirname(outputPath))) &&
-          !(await isLiveFile(outputPath))
-        ) {
-          await remove(outputPath);
-          removed = true;
+        if (isPathWithinDirectory(realRoot, await realpath(dirname(outputPath)))) {
+          if (!(await isLiveFile(outputPath))) {
+            await remove(outputPath);
+            removed = true;
+          } else {
+            // The entry goes, and the file stays under the live page's names
+            const liveKey = liveKeyByLowerCase.get(key.toLowerCase());
+            if (liveKey !== undefined) {
+              await matchLetterCase(outRoot, liveKey);
+            }
+          }
         }
       }
     } catch (error) {
