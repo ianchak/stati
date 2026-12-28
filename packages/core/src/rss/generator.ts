@@ -3,6 +3,7 @@
  * @module rss/generator
  */
 
+import { isAbsolute, relative } from 'node:path';
 import type { PageModel } from '../types/content.js';
 import type { StatiConfig } from '../types/config.js';
 import type { RSSFeedConfig, RSSGenerationResult } from '../types/rss.js';
@@ -14,9 +15,11 @@ import {
   getPagePublishedDate,
   isDraftPage,
   isNotFoundPage,
+  isPathWithinDirectory,
   isVirtualPage,
   removeInvalidXmlChars,
   resolveAbsoluteUrl,
+  resolveSrcDir,
 } from '../core/utils/index.js';
 
 /** XML 1.0 NameStartChar and NameChar code point ranges, without the colon */
@@ -97,27 +100,79 @@ function parseAndFormatDate(dateInput: Date | string | undefined): string | unde
 }
 
 /**
+ * Compiles a feed's `contentPatterns` or `excludePatterns`, which match source files by prefix: a
+ * pattern without `*` or `?` also matches the files below it. A pattern is matched against the
+ * file's path from the source directory (`blog/post.md`), so the folders the project sits in
+ * don't count. One that starts with `**\/` may name the source directory too
+ * (`**\/site/blog/**`), so it is matched against the path from the project folder, and an
+ * absolute pattern against the absolute path. A file outside the source directory, as a page
+ * added by a hook may have, is matched by its path as given.
+ * @param patterns - The patterns
+ * @param srcDir - The source directory, absolute
+ * @param option - Names the option in the warning about an invalid pattern
+ * @param logger - Receives those warnings
+ * @returns Whether any pattern matches a source path
+ */
+function compileSourcePatterns(
+  patterns: readonly string[] | undefined,
+  srcDir: string,
+  option: string,
+  logger: Logger,
+): (sourcePath: string) => boolean {
+  const absolute: string[] = [];
+  const anyDepth: string[] = [];
+  const fromSrcDir: string[] = [];
+  for (const pattern of patterns ?? []) {
+    if (isAbsolute(pattern)) absolute.push(pattern);
+    else if (/^\*\*[\\/]/.test(pattern)) anyDepth.push(pattern);
+    else fromSrcDir.push(pattern);
+  }
+
+  const compile = (list: string[]) => compileUrlPatterns(list, { prefix: true, option, logger });
+  const matchesAbsolute = compile(absolute);
+  const matchesFromProject = compile(anyDepth);
+  const matchesFromSrcDir = compile(fromSrcDir);
+
+  return (sourcePath) => {
+    const inSrcDir = isPathWithinDirectory(srcDir, sourcePath);
+    const fromProject = inSrcDir ? relative(process.cwd(), sourcePath) : sourcePath;
+    return (
+      matchesAbsolute(sourcePath) ||
+      matchesFromProject(fromProject) ||
+      matchesFromSrcDir(inSrcDir ? relative(srcDir, sourcePath) : sourcePath)
+    );
+  };
+}
+
+/**
  * Filters pages based on feed configuration
  * @param pages - All pages
+ * @param config - Stati configuration
  * @param feedConfig - Feed configuration
  * @param logger - Receives a warning for each pattern that is not a valid glob
  * @returns Filtered pages
  */
-function filterPages(pages: PageModel[], feedConfig: RSSFeedConfig, logger: Logger): PageModel[] {
-  // The patterns match the source path by prefix: one without `*` or `?` also matches the
-  // files below it
+function filterPages(
+  pages: PageModel[],
+  config: StatiConfig,
+  feedConfig: RSSFeedConfig,
+  logger: Logger,
+): PageModel[] {
   const { contentPatterns, excludePatterns } = feedConfig;
+  const srcDir = resolveSrcDir(config);
   const feed = `RSS feed '${feedConfig.filename}'`;
-  const isIncluded = compileUrlPatterns(contentPatterns, {
-    prefix: true,
-    option: `the contentPatterns of ${feed}`,
+  const isIncluded = compileSourcePatterns(
+    contentPatterns,
+    srcDir,
+    `the contentPatterns of ${feed}`,
     logger,
-  });
-  const isExcluded = compileUrlPatterns(excludePatterns, {
-    prefix: true,
-    option: `the excludePatterns of ${feed}`,
+  );
+  const isExcluded = compileSourcePatterns(
+    excludePatterns,
+    srcDir,
+    `the excludePatterns of ${feed}`,
     logger,
-  });
+  );
   const hasContentPatterns = contentPatterns !== undefined && contentPatterns.length > 0;
 
   // Generated and pagination pages share their template's source path, so patterns can't
@@ -469,7 +524,8 @@ export function generateRSSFeed(
   };
 
   // Filter and sort pages
-  let feedPages = sortPages(filterPages(pages, feedConfig, context.logger), feedConfig);
+  const matched = filterPages(pages, config, feedConfig, context.logger);
+  let feedPages = sortPages(matched, feedConfig);
 
   // Limit to maxItems if specified
   if (feedConfig.maxItems && feedConfig.maxItems > 0) {

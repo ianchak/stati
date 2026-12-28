@@ -1,5 +1,11 @@
 # create-stati
 
+## 2.7.7
+
+### Patch Changes
+
+- 2bbeb1d: match RSS feed patterns from the source directory
+
 ## 2.7.6
 
 ### Patch Changes

@@ -387,8 +387,10 @@ sitemap by default (exclude them with `excludePatterns`, `filter`, or
 `sitemap: { exclude: true }` in the template).
 
 RSS patterns match **source paths**, unlike bundle output patterns or URL-oriented
-search/sitemap patterns. Portable includes such as `**/blog/**/*.md` avoid a
-machine-specific absolute prefix.
+search/sitemap patterns. The path is read from `srcDir` (`blog/post.md`), so
+`blog/**` selects `site/blog/`. Older core versions match the absolute path,
+where `blog/**` matches nothing; `**/blog/**/*.md` works in both, so prefer it
+when the installed version is unknown.
 
 Optional fields:
 `link`, `language`, `copyright`, `managingEditor`, `webMaster`, `category`, `ttl`,
