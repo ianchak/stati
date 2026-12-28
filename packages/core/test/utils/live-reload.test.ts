@@ -82,7 +82,8 @@ class FakeSocket {
 function runScript(protocol: string, host: string) {
   const sockets: FakeSocket[] = [];
   const reload = vi.fn();
-  const script = /<script>([\s\S]*)<\/script>/.exec(injectLiveReloadScript(''))![1]!;
+  // The page is empty, so the injected script is all there is between its tags
+  const script = injectLiveReloadScript('').split('<script>')[1]!.split('</script>')[0]!;
   runInNewContext(script, {
     window: { location: { protocol, host, reload } },
     WebSocket: class extends FakeSocket {
