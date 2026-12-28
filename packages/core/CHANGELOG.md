@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.20
+
+### Patch Changes
+
+- 2bbeb1d: match RSS feed patterns from the source directory
+
 ## 2.11.19
 
 ### Patch Changes
