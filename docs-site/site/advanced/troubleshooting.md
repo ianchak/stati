@@ -173,11 +173,11 @@ RSS feeds are only generated during production builds, not in development mode.
 ## RSS feed is empty
 
 **Cause:**
-`contentPatterns` and `excludePatterns` are matched against each page's absolute source file path. A pattern such as `'blog/**'` never matches.
+`contentPatterns` and `excludePatterns` are matched against each page's source file path from the source directory, such as `blog/post.md`. A URL such as `'/blog/**'`, or a path that starts with the source directory such as `'site/blog/**'`, matches nothing.
 
 **Solution:**
 
-1. Start folder patterns with `**/`: `contentPatterns: ['**/blog/**']`
+1. Write folder patterns from the source directory: `contentPatterns: ['blog/**']`
 2. Check that `excludePatterns` and `filter` do not remove every page
 3. Check the build output for warnings that name a page ("link mapping failed for page"): an item whose `link` function throws is skipped
 

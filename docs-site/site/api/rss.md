@@ -88,12 +88,12 @@ interface RSSFeedConfig {
 
 **Content Selection:**
 
-- `contentPatterns` - Glob patterns to include content (e.g., `['**/blog/**']`)
+- `contentPatterns` - Glob patterns to include content (e.g., `['blog/**']`)
 - `excludePatterns` - Glob patterns to exclude content (e.g., `['**/draft-*']`)
 - `filter` - Custom filter function for fine-grained control
 - `maxItems` - Maximum number of items to include in feed
 
-Both pattern lists are matched against each page's absolute source file path (`PageModel.sourcePath`), so start folder patterns with `**/`; `'blog/**'` matches nothing. Drafts, pages from a `[param].md` template, later pages of a paginated listing and the 404 page are never in a feed. See [Filter by directory](/configuration/rss#filter-by-directory).
+Both pattern lists are matched against each page's source file (`PageModel.sourcePath`) as a path from the source directory, such as `blog/post.md`. Drafts, pages from a `[param].md` template, later pages of a paginated listing and the 404 page are never in a feed. See [Filter by directory](/configuration/rss#filter-by-directory).
 
 **Sorting:**
 

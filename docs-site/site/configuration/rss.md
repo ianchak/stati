@@ -35,7 +35,7 @@ export default defineConfig({
 });
 ```
 
-This minimal configuration will generate a `feed.xml` file containing all your pages, including index pages such as the home page. To leave a listing page out, exclude its file, such as `excludePatterns: ['**/blog/index.md']`. A pattern like `'**/index.md'` also drops posts written as `post-name/index.md`.
+This minimal configuration will generate a `feed.xml` file containing all your pages, including index pages such as the home page. To leave a listing page out, exclude its file, such as `excludePatterns: ['blog/index.md']`. A pattern like `'**/index.md'` also drops posts written as `post-name/index.md`.
 
 Stati does not link the feed from your pages. Add a link to the `<head>` of your layout:
 
@@ -57,13 +57,13 @@ rss: {
       filename: 'blog.xml',
       title: 'Blog Feed',
       description: 'Latest blog posts',
-      contentPatterns: ['**/blog/**'],  // Only pages in a blog/ folder
+      contentPatterns: ['blog/**'],  // Only pages in site/blog/
     },
   ],
 }
 ```
 
-> **How patterns match:** `contentPatterns` and `excludePatterns` are tested against each page's **source file path**, which is an absolute path such as `/home/me/my-site/site/blog/post.md`. Start folder patterns with `**/` (`'**/blog/**'`). A pattern like `'blog/**'` or `'site/blog/**'` matches nothing and produces an empty feed. A pattern without `*` or `?` matches that exact path and the files below it, so prefer glob patterns. `**/blog/**` also matches `blog/index.md`. An empty `contentPatterns` array includes every page. Drafts (built only with `--include-drafts`), pages created from a `[param].md` template, the later pages of a paginated listing and [the 404 page](/core-concepts/routing#the-404-page) are never in a feed, whatever the patterns.
+> **How patterns match:** `contentPatterns` and `excludePatterns` are tested against each page's **source file path, from the source directory** (`srcDir`, `site/` by default), such as `blog/post.md`. So `'blog/**'` selects `site/blog/`, `'*.md'` only the files directly in the source directory, and `'**/blog/**'` a `blog/` folder at any depth. A pattern that starts with `**/` can also name the source directory (`'**/site/blog/**'`), and an absolute pattern is matched against the absolute path. A pattern without `*` or `?` matches that exact path and the files below it. `blog/**` also matches `blog/index.md`. An empty `contentPatterns` array includes every page. Drafts (built only with `--include-drafts`), pages created from a `[param].md` template, the later pages of a paginated listing and [the 404 page](/core-concepts/routing#the-404-page) are never in a feed, whatever the patterns.
 
 ### Exclude patterns
 
@@ -77,7 +77,7 @@ rss: {
       filename: 'feed.xml',
       title: 'Main Feed',
       description: 'All content except draft-* files',
-      excludePatterns: ['**/draft-*', '**/blog/index.md'],
+      excludePatterns: ['**/draft-*', 'blog/index.md'],
     },
   ],
 }
@@ -118,14 +118,14 @@ rss: {
       filename: 'blog.xml',
       title: 'Blog Posts',
       description: 'Latest blog posts',
-      contentPatterns: ['**/blog/**'],
+      contentPatterns: ['blog/**'],
       maxItems: 20,
     },
     {
       filename: 'news.xml',
       title: 'News Feed',
       description: 'Latest news updates',
-      contentPatterns: ['**/news/**'],
+      contentPatterns: ['news/**'],
       maxItems: 10,
     },
   ],
@@ -407,7 +407,7 @@ To validate a config in your own code, use [`validateRSSConfig()`](/api/rss#vali
 
 ### Empty feed
 
-- Folder patterns need a leading `**/` (`'**/blog/**'`, not `'blog/**'`), because they are matched against absolute source paths.
+- Patterns are matched against [source paths from the source directory](#filter-by-directory): `'blog/**'`, not the URL `'/blog/**'` or `'site/blog/**'`.
 - Check that `excludePatterns` and `filter` leave some pages in.
 
 ### Invalid XML

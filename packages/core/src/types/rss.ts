@@ -89,15 +89,17 @@ export interface RSSFeedConfig {
 
   /**
    * Content directory patterns to include in this feed.
-   * Uses glob patterns to match content files: the page's absolute source file path, so start
-   * folder patterns with `**\/`. A pattern without `*` or `?` also matches the files below it.
-   * @example ['**\/blog/**', '**\/news/**']
+   * Uses glob patterns to match content files by their path from the source directory, such as
+   * `blog/post.md`. A pattern that starts with `**\/` may name the source directory too, and an
+   * absolute pattern matches the absolute path. A pattern without `*` or `?` also matches the
+   * files below it.
+   * @example ['blog/**', 'news/**']
    */
   contentPatterns?: string[];
 
   /**
    * Glob patterns for pages to exclude from feed, matched like `contentPatterns`
-   * @example ['**\/draft-*', '**\/index.md']
+   * @example ['**\/draft-*', 'blog/index.md']
    */
   excludePatterns?: string[];
 

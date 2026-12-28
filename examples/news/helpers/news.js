@@ -436,8 +436,7 @@ export function createNews(options) {
 
   /**
    * The RSS feeds: feed.xml with every article, and feed-<section>.xml for each section.
-   * Articles are picked by their URL with `filter`; `contentPatterns` would match source
-   * paths, folders above site/ included, so a project folder named news would match too.
+   * Articles are picked by their URL with `filter`.
    * @returns {NonNullable<StatiConfig['rss']>['feeds']}
    */
   const feeds = () => {
