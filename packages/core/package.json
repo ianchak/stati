@@ -1,6 +1,6 @@
 {
   "name": "@stati/core",
-  "version": "2.11.20",
+  "version": "2.11.21",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -42,6 +42,7 @@
   },
   "dependencies": {
     "chokidar": "^5.0.0",
+    "entities": "^8.1.0",
     "esbuild": "^0.28.2",
     "eta": "4.6.0",
     "fs-extra": "^11.4.1",

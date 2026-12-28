@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.21
+
+### Patch Changes
+
+- 87bb2fa: keep heading ids unique and match search sections to them
+
 ## 2.11.20
 
 ### Patch Changes

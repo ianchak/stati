@@ -13,7 +13,8 @@ import {
   isVirtualPage,
 } from '../core/utils/template-discovery.utils.js';
 import { SEARCH_INDEX_VERSION, SEARCH_DEFAULTS } from './constants.js';
-import type { FrontMatter, PageModel, TocEntry } from '../types/content.js';
+import type { FrontMatter, PageModel } from '../types/content.js';
+import type { TocHeading } from '../core/markdown.js';
 import type { Logger } from '../types/logging.js';
 import type {
   SearchConfig,
@@ -180,8 +181,9 @@ export function stripMarkdown(markdown: string): string {
  * This is more efficient than parsing rendered HTML as it uses structured data
  * already available from the markdown processing pipeline.
  *
- * @param toc - Table of contents entries with heading IDs, text, and levels
- * @param markdownContent - Raw markdown content of the page
+ * @param toc - Table of contents entries with heading IDs, text, levels and source lines, from
+ *   `extractToc`
+ * @param markdownContent - The page's Markdown as the parser read it, which the source lines count
  * @param pageUrl - Page URL path
  * @param pageTitle - Page title from frontmatter
  * @param tags - Optional tags from frontmatter
@@ -190,7 +192,7 @@ export function stripMarkdown(markdown: string): string {
  * @returns Array of SearchDocument objects
  */
 export function extractSectionsFromMarkdown(
-  toc: TocEntry[],
+  toc: TocHeading[],
   markdownContent: string,
   pageUrl: string,
   pageTitle: string,
@@ -205,46 +207,19 @@ export function extractSectionsFromMarkdown(
 
   const breadcrumb = buildBreadcrumb(pageUrl, pageTitle);
 
-  // Filter TOC entries to only include configured heading levels
-  const filteredToc = toc.filter((entry) => headingLevels.includes(entry.level));
+  // The headings that start a section: those of the configured levels, where the parser found
+  // them, so a heading line in a code block is none and every kind of heading is one
+  const headings = toc.flatMap((entry) =>
+    entry.sourceLines && headingLevels.includes(entry.level)
+      ? [{ entry, start: entry.sourceLines[0], end: entry.sourceLines[1] }]
+      : [],
+  );
 
-  // Find heading positions in markdown content
-  // Headings in markdown are lines starting with # symbols
-  const lines = markdownContent.split('\n');
-  const headingPositions: Array<{
-    entry: TocEntry;
-    lineIndex: number;
-    charIndex: number;
-  }> = [];
-
-  // Build a map of heading text to TOC entries for matching
-  let charIndex = 0;
-  for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
-    const line = lines[lineIndex] ?? '';
-    const headingMatch = line.match(/^(#{2,6})\s+(.+)$/);
-
-    if (headingMatch) {
-      const headingText = headingMatch[2]?.trim() ?? '';
-      // Find matching TOC entry by text (case-insensitive, normalized)
-      const normalizedText = headingText.toLowerCase().replace(/[*_`[\]]/g, '');
-      const matchingEntry = filteredToc.find(
-        (entry) => entry.text.toLowerCase() === normalizedText || entry.text === headingText,
-      );
-
-      if (matchingEntry) {
-        headingPositions.push({
-          entry: matchingEntry,
-          lineIndex,
-          charIndex,
-        });
-      }
-    }
-    charIndex += line.length + 1; // +1 for newline
-  }
+  // Split at the line breaks markdown-it counts
+  const lines = markdownContent.split(/\r\n?|\n/);
 
   // Extract content before first heading for page-level document
-  const firstHeadingChar = headingPositions[0]?.charIndex ?? markdownContent.length;
-  const pageContentMarkdown = markdownContent.substring(0, firstHeadingChar);
+  const pageContentMarkdown = lines.slice(0, headings[0]?.start).join('\n');
   const pageContent = stripMarkdown(pageContentMarkdown).substring(0, maxPreviewLength);
 
   // Create page-level document (level 1 = page title)
@@ -262,18 +237,9 @@ export function extractSectionsFromMarkdown(
   });
 
   // Create documents for each heading section
-  for (let i = 0; i < headingPositions.length; i++) {
-    const pos = headingPositions[i];
-    if (!pos) continue;
-
-    const nextPos = headingPositions[i + 1];
-    const sectionStart = pos.charIndex;
-    const sectionEnd = nextPos ? nextPos.charIndex : markdownContent.length;
-
-    // Extract section content (skip the heading line itself)
-    const sectionLines = markdownContent.substring(sectionStart, sectionEnd).split('\n');
-    const contentLines = sectionLines.slice(1); // Skip heading line
-    const sectionMarkdown = contentLines.join('\n');
+  for (const [i, { entry, end }] of headings.entries()) {
+    // Extract section content, from after the heading to the next one
+    const sectionMarkdown = lines.slice(end, headings[i + 1]?.start).join('\n');
     const sectionContent = stripMarkdown(sectionMarkdown).substring(0, maxContentLength);
 
     // Skip empty sections
@@ -282,14 +248,15 @@ export function extractSectionsFromMarkdown(
     }
 
     documents.push({
-      id: `${pageUrl}#${pos.entry.id}`,
+      id: `${pageUrl}#${entry.id}`,
       url: pageUrl,
-      anchor: pos.entry.id,
+      anchor: entry.id,
       title: pageTitle,
-      heading: pos.entry.text,
-      level: pos.entry.level,
+      // A heading of only inline HTML, such as a logo, has no text
+      heading: entry.text || pageTitle,
+      level: entry.level,
       content: sectionContent,
-      breadcrumb: `${breadcrumb} > ${pos.entry.text}`,
+      breadcrumb: entry.text ? `${breadcrumb} > ${entry.text}` : breadcrumb,
       ...(tags && tags.length > 0 ? { tags: [...tags] } : {}),
     });
   }
@@ -467,9 +434,9 @@ export function isGeneratedPageExcludedFromSearch(page: PageModel): boolean {
 export interface SearchablePage {
   /** The page model with metadata */
   page: PageModel;
-  /** Table of contents entries extracted during markdown rendering */
-  toc: TocEntry[];
-  /** Raw markdown content for section extraction */
+  /** The page's table of contents, from `extractToc` */
+  toc: TocHeading[];
+  /** The Markdown the parser read, for section extraction */
   markdownContent: string;
 }
 
