@@ -11,9 +11,23 @@
 
 import { describe, expect, it } from 'vitest';
 import { performance } from 'node:perf_hooks';
+import { createMarkdownProcessor, extractToc } from '../../src/core/markdown.js';
 import { inlineLocalImages } from '../../src/images/og.js';
 import { parseRobotsDirectives } from '../../src/seo/utils/index.js';
 import { rebaseRelativeUrls, rewriteStylesheetLinks } from '../../src/css/stylesheet.js';
+
+describe('extractToc', () => {
+  it('does not rescan all earlier suffixes for each repeated heading', async () => {
+    const md = await createMarkdownProcessor({
+      site: { title: 'Test', baseUrl: 'https://example.com' },
+    });
+    const source = '## Example\n'.repeat(10_000);
+    const started = performance.now();
+    const headings = extractToc(source, md);
+    expect(performance.now() - started).toBeLessThan(1500);
+    expect(headings.at(-1)?.id).toBe('example-9999');
+  });
+});
 
 describe('rebaseRelativeUrls', () => {
   it('takes linear time on comments and strings that never close', () => {

@@ -959,6 +959,26 @@ Even more content with **bold** and *italic* text.`;
       expect(toc.map((entry) => entry.id)).toEqual(['raw-1', 'inline-1', 'commented']);
     });
 
+    it('reserves decoded HTML ids when choosing anchors for rendering and search', async () => {
+      const md = await createMarkdownProcessor(baseConfig);
+      const content = [
+        '## A B',
+        '## A B',
+        '## A B',
+        '<div id="a&#45;b"></div>',
+        'Text with <a id="a-b&#x2d;2"></a> an anchor.',
+        '<span id="a-b-&#52"></span>',
+        '<div id="a-b-&amp;#53;"></div>',
+      ].join('\n\n');
+
+      const { html, toc } = renderMarkdown(content, md);
+      const expected = ['a-b-1', 'a-b-3', 'a-b-5'];
+      expect(toc.map((entry) => entry.id)).toEqual(expected);
+      expect(extractToc(content, md).map((entry) => entry.id)).toEqual(expected);
+      expect(html).toContain('<div id="a&#45;b"></div>');
+      expect(html).toContain('<h2 id="a-b-5">A B</h2>');
+    });
+
     it('keeps an id the heading already has', async () => {
       const md = await createMarkdownProcessor(withHeadingIds);
 

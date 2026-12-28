@@ -1,5 +1,6 @@
 // markdown-it's default export is a value only; the instance type is its named `MarkdownIt` export
 import MarkdownItConstructor, { type MarkdownIt, type Token } from 'markdown-it';
+import { decodeHTMLAttribute } from 'entities';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -184,7 +185,8 @@ function collectAuthoredIds(tokens: Token[], ids = new Set<string>()): Set<strin
       for (const { attributes } of findHtmlTags(token.content, ANY_TAG)) {
         const value = getAttribute(attributes, 'id')?.value;
         if (value) {
-          ids.add(value);
+          // Raw HTML still contains character references. Reserve the id the browser sees.
+          ids.add(decodeHTMLAttribute(value));
         }
       }
     }
@@ -211,6 +213,7 @@ function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocHeadi
 
   const toc: TocHeading[] = [];
   const usedIds = collectAuthoredIds(tokens);
+  const nextSuffix = new Map<string, number>();
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -231,10 +234,13 @@ function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocHeadi
           if (!id) {
             // Fallback for empty slugs (e.g., headings with only emojis or special characters)
             const baseId = slugify(text) || 'heading';
-            id = baseId;
-            for (let suffix = 1; usedIds.has(id); suffix++) {
-              id = `${baseId}-${suffix}`;
-            }
+            // Resume where this slug left off, skipping ids reserved by other headings or HTML.
+            let suffix = nextSuffix.get(baseId) ?? 0;
+            do {
+              id = suffix === 0 ? baseId : `${baseId}-${suffix}`;
+              suffix++;
+            } while (usedIds.has(id));
+            nextSuffix.set(baseId, suffix);
             usedIds.add(id);
 
             // Inject the id attribute into the heading_open token
