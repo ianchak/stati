@@ -1,4 +1,4 @@
-import { join, posix } from 'node:path';
+import { posix, resolve } from 'node:path';
 import type { StatiConfig } from '../types/index.js';
 import { ConfigValidationError } from './errors.js';
 import {
@@ -88,7 +88,7 @@ export function validateDirectoryLayout(config: StatiConfig): void {
   if (config.typescript?.enabled) {
     const tsSrcDir = config.typescript.srcDir ?? DEFAULT_TS_SRC_DIR;
     if (isString(tsSrcDir)) {
-      protectedDirs.push({ name: 'typescript.srcDir', path: join(root, tsSrcDir) });
+      protectedDirs.push({ name: 'typescript.srcDir', path: resolve(root, tsSrcDir) });
     }
   }
   protectedDirs.push({ name: 'the .stati cache folder', path: resolveCacheDir() });

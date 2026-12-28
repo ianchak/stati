@@ -417,7 +417,8 @@ const cli = yargs(hideBin(process.argv))
   )
   .demandCommand(1)
   // A mistyped command fails, naming the command it was probably meant to be
-  .strictCommands()
+  // So does a mistyped or unknown flag, such as --focre
+  .strict()
   .recommendCommands()
   .help();
 

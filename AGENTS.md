@@ -46,7 +46,7 @@ Edit this file, not the tool-specific ones, when guidance changes.
 - The error overlay (`core/utils/error-overlay.utils.ts`) renders build failures in-browser during dev mode; it expects structured error objects with `message`, `file`, and optional `line`/`column`.
 - Template rendering errors are caught in `renderPage` and logged with context (template path, page slug); they don't halt the entire build. In production, a failing layout or shell writes the fallback HTML, and a failing include leaves an HTML comment, and any error the render logs sets `RenderResult.failed` (the scope's `hadError`), so its cache entry is stored with `inputsHash: 'STALE'` (the page renders and logs again on every build, and its output stays known for pruning); in development, misuse of `stati.include()`/`stati.layout()` throws `TemplateUsageError` so the overlay points at the calling template.
 - Use `logger.warning()` for recoverable issues (missing optional fields, deprecated config); use `logger.error()` for failures that skip a page.
-- Validation errors from config loading throw immediately since the build cannot proceed without valid configuration.
+- Validation errors from config loading throw immediately since the build cannot proceed without valid configuration. `config/blocks.ts` checks the folder options and nested blocks, with one check per option typed by the config interfaces, so a new option fails typechecking until it has one. `site` stays open to the site's own values.
 
 ## Eta Template Restrictions
 

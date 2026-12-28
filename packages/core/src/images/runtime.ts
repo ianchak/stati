@@ -18,6 +18,8 @@ import {
   isPathWithinDirectory,
   listFilesRecursiveSync,
   pathExists,
+  resolveSrcDir,
+  resolveStaticDir,
   readFile,
   readFileBuffer,
   realpathSyncOrNull,
@@ -27,13 +29,7 @@ import {
   type UrlPatternMatcher,
 } from '../core/utils/index.js';
 import { generatedOgImageTags } from '../seo/generator.js';
-import {
-  DEFAULT_SRC_DIR,
-  DEFAULT_STATIC_DIR,
-  IMAGES_OUTPUT_DIR,
-  OG_IMAGES_SUBDIR,
-  STALE_INPUTS_HASH,
-} from '../constants.js';
+import { IMAGES_OUTPUT_DIR, OG_IMAGES_SUBDIR, STALE_INPUTS_HASH } from '../constants.js';
 import type {
   CacheManifest,
   GeneratedOgImage,
@@ -662,8 +658,8 @@ export class ImageRuntime {
       ),
     );
 
-    const srcDir = join(process.cwd(), config.srcDir || DEFAULT_SRC_DIR);
-    const staticDir = join(process.cwd(), config.staticDir || DEFAULT_STATIC_DIR);
+    const srcDir = resolveSrcDir(config);
+    const staticDir = resolveStaticDir(config);
     if (await pathExists(join(staticDir, IMAGES_OUTPUT_DIR))) {
       options.logger.warning(
         `${toPosix(relative(process.cwd(), join(staticDir, IMAGES_OUTPUT_DIR)))} shares its URL with generated images (/${IMAGES_OUTPUT_DIR}/). Move those files to another folder.`,

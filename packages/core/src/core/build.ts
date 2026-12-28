@@ -57,7 +57,7 @@ import { removeStaleSearchIndexes } from '../search/index.js';
 import type { TailwindBuildOptions } from '../css/index.js';
 import { StylesheetRuntime } from '../css/runtime.js';
 import { getEnv, isDevelopment } from '../env.js';
-import { DEFAULT_OUT_DIR } from '../constants.js';
+import { DEFAULT_OUT_DIR, DEFAULT_DEV_BASE_URL } from '../constants.js';
 import type {
   BuildStats,
   Logger,
@@ -368,6 +368,19 @@ async function loadContentAndBuildNavigation(
   logger.status(`Found ${pages.length - virtualCount} pages`);
   if (virtualCount > 0) {
     logger.status(`Generated ${virtualCount} more from templates and pagination`);
+  }
+
+  // A build in the wrong folder, or with a mistyped srcDir, would otherwise succeed silently
+  const srcDir = resolveSrcDir(config);
+  if (!(await pathExists(srcDir))) {
+    logger.warning(`The source directory ${srcDir} does not exist, so the site has no pages.`);
+  } else if (pages.length === 0) {
+    logger.warning(`No pages found in ${srcDir}.`);
+  }
+  if (getEnv() === 'production' && config.site.baseUrl === DEFAULT_DEV_BASE_URL) {
+    logger.warning(
+      `site.baseUrl is ${DEFAULT_DEV_BASE_URL}, so canonical links, the sitemap, robots.txt and feeds point there. Set it to the site's public URL.`,
+    );
   }
 
   // Build navigation from pages

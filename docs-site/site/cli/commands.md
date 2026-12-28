@@ -247,7 +247,7 @@ Every command supports:
 - `--help` - Show command help
 - `--version` - Show the CLI version
 
-Unknown options are ignored, so a mistyped flag such as `--frce` does nothing; check the options box the CLI prints when a command starts.
+An unknown command or option, such as a mistyped `--frce`, fails the command before it does anything.
 
 ## Config file location
 
@@ -266,4 +266,4 @@ Without a config file Stati uses its defaults. A config that fails to load, such
 ## Exit codes
 
 - `0` - The command completed. A build whose templates failed still exits with `0`; see [Common issues](#common-issues).
-- `1` - The command failed, or no command or an unknown command was given
+- `1` - The command failed, or no command, an unknown command or an unknown option was given

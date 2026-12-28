@@ -9,6 +9,7 @@ import { validateSitemapConfig } from '../seo/news-sitemap.js';
 import { validateCSSConfig } from '../css/config.js';
 import { validateSearchConfig } from '../search/config.js';
 import { validateReadingTimeConfig } from '../core/reading-time.js';
+import { validateConfigBlocks } from './blocks.js';
 import { validateDirectoryLayout } from './directories.js';
 import { ConfigValidationError } from './errors.js';
 import { getEnv } from '../env.js';
@@ -240,12 +241,24 @@ export async function loadConfig(cwd: string = process.cwd()): Promise<StatiConf
 
     const userConfig = configModule.default || configModule;
 
+    // A function would merge as an empty config, silently building with the defaults
+    if (typeof userConfig === 'function') {
+      throw new ConfigValidationError(
+        `Invalid configuration in ${configPath}:\nThe config exports a function. Export the config object itself, such as export default defineConfig({ ... }); use a top-level await for values that need one.`,
+      );
+    }
+
     const mergedConfig: StatiConfig = {
       ...DEFAULT_CONFIG,
       ...userConfig,
       site: { ...DEFAULT_CONFIG.site, ...userConfig.site },
       isg: { ...DEFAULT_CONFIG.isg, ...userConfig.isg },
     };
+
+    // `baseUrl: process.env.SITE_URL` with the variable unset counts as no base URL
+    if (mergedConfig.site.baseUrl === undefined || mergedConfig.site.baseUrl === null) {
+      mergedConfig.site = { ...mergedConfig.site, baseUrl: DEFAULT_DEV_BASE_URL };
+    }
 
     // Validate ISG configuration
     try {
@@ -336,6 +349,16 @@ export async function loadConfig(cwd: string = process.cwd()): Promise<StatiConf
         );
       }
       throw error;
+    }
+
+    // The options and types of the folder settings and nested blocks
+    try {
+      validateConfigBlocks(userConfig);
+    } catch (error) {
+      throw new ConfigValidationError(
+        `Invalid configuration in ${configPath}:\n${(error as Error).message}`,
+        { cause: error },
+      );
     }
 
     // The output folder must not be, hold or sit inside the site's own folders

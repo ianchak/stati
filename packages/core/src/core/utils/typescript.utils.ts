@@ -141,7 +141,7 @@ export async function detectExistingBundles(
 ): Promise<CompiledBundleInfo[]> {
   const { projectRoot, config, outDir: globalOutDir = DEFAULT_OUT_DIR, mode } = options;
   const resolved = resolveConfig(config, mode);
-  const outDir = path.join(projectRoot, globalOutDir, resolved.outDir);
+  const outDir = path.join(path.resolve(projectRoot, globalOutDir), resolved.outDir);
 
   const results: CompiledBundleInfo[] = [];
 
@@ -303,8 +303,8 @@ async function compileSingleBundle(
   globalOutDir: string,
   logger: Logger,
 ): Promise<CompiledBundleInfo | null> {
-  const entryPath = path.join(projectRoot, resolvedConfig.srcDir, bundleConfig.entryPoint);
-  const outDir = path.join(projectRoot, globalOutDir, resolvedConfig.outDir);
+  const entryPath = path.resolve(projectRoot, resolvedConfig.srcDir, bundleConfig.entryPoint);
+  const outDir = path.join(path.resolve(projectRoot, globalOutDir), resolvedConfig.outDir);
 
   // Validate entry point exists
   if (!(await pathExists(entryPath))) {
@@ -453,14 +453,14 @@ export async function createTypeScriptWatcher(
   } = options;
   const resolved = resolveConfig(config, 'development');
   const outputDir = globalOutDir || DEFAULT_OUT_DIR;
-  const outDir = path.join(projectRoot, outputDir, resolved.outDir);
+  const outDir = path.join(path.resolve(projectRoot, outputDir), resolved.outDir);
 
   const contexts: esbuild.BuildContext[] = [];
   const latestResults: Map<string, CompiledBundleInfo> = new Map();
   const initialBuildPromises: Promise<void>[] = [];
 
   for (const bundleConfig of resolved.bundles) {
-    const entryPath = path.join(projectRoot, resolved.srcDir, bundleConfig.entryPoint);
+    const entryPath = path.resolve(projectRoot, resolved.srcDir, bundleConfig.entryPoint);
 
     // Validate entry point exists
     if (!(await pathExists(entryPath))) {

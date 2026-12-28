@@ -18,7 +18,7 @@ import {
  * @returns Absolute path to the source directory
  */
 export function resolveSrcDir(config: StatiConfig): string {
-  return join(process.cwd(), config.srcDir ?? DEFAULT_SRC_DIR);
+  return resolve(process.cwd(), config.srcDir ?? DEFAULT_SRC_DIR);
 }
 
 /**
@@ -27,7 +27,7 @@ export function resolveSrcDir(config: StatiConfig): string {
  * @returns Absolute path to the output directory
  */
 export function resolveOutDir(config: StatiConfig): string {
-  return join(process.cwd(), config.outDir ?? DEFAULT_OUT_DIR);
+  return resolve(process.cwd(), config.outDir ?? DEFAULT_OUT_DIR);
 }
 
 /**
@@ -36,7 +36,7 @@ export function resolveOutDir(config: StatiConfig): string {
  * @returns Absolute path to the static directory
  */
 export function resolveStaticDir(config: StatiConfig): string {
-  return join(process.cwd(), config.staticDir ?? DEFAULT_STATIC_DIR);
+  return resolve(process.cwd(), config.staticDir ?? DEFAULT_STATIC_DIR);
 }
 
 /**
@@ -54,9 +54,9 @@ export function resolveCacheDir(): string {
  */
 export function resolveDevPaths(config: StatiConfig) {
   return {
-    srcDir: join(process.cwd(), config.srcDir || DEFAULT_SRC_DIR),
-    outDir: join(process.cwd(), config.outDir || DEFAULT_OUT_DIR),
-    staticDir: join(process.cwd(), config.staticDir || DEFAULT_STATIC_DIR),
+    srcDir: resolve(process.cwd(), config.srcDir || DEFAULT_SRC_DIR),
+    outDir: resolve(process.cwd(), config.outDir || DEFAULT_OUT_DIR),
+    staticDir: resolve(process.cwd(), config.staticDir || DEFAULT_STATIC_DIR),
   };
 }
 
