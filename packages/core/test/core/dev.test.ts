@@ -2297,15 +2297,18 @@ describe('Development Server', () => {
       return { res, response: res as unknown as ServerResponse };
     }
 
-    it('leaves requests for the live reload socket to the WebSocket server', async () => {
+    it('answers a plain HTTP request for the live reload socket with 426', async () => {
       const devServer = await createDevServer({ port: 8201, logger: createMockLogger() });
       await devServer.start();
       const { res, response } = createResponse();
 
       await capturedRequestHandler!({ url: '/__ws', method: 'GET' } as IncomingMessage, response);
 
-      expect(res.writeHead).not.toHaveBeenCalled();
-      expect(res.end).not.toHaveBeenCalled();
+      expect(res.writeHead).toHaveBeenCalledWith(
+        426,
+        expect.objectContaining({ Upgrade: 'websocket' }),
+      );
+      expect(res.end).toHaveBeenCalledWith('426 - Upgrade Required');
 
       await devServer.stop();
     });

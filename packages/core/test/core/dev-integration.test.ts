@@ -188,6 +188,12 @@ title: Home
       expect(response.body).toContain('__ws');
     });
 
+    it('should answer a plain HTTP request for the live reload socket with 426', async () => {
+      const response = await makeRequest(`http://localhost:${sharedPort}/__ws`);
+      expect(response.status).toBe(426);
+      expect(response.headers['upgrade']).toBe('websocket');
+    });
+
     it('should not inject script into non-HTML files', async () => {
       const response = await makeRequest(`http://localhost:${sharedPort}/data.json`);
       expect(response.status).toBe(200);

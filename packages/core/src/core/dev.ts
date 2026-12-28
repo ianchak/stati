@@ -249,7 +249,6 @@ export async function createDevServer(options: DevServerOptions = {}): Promise<D
     logger,
   });
 
-  const socketUrl = `ws://${host}:${port}${LIVE_RELOAD_PATH}`;
   const fileServer = createStaticFileServer({
     outDir,
     logger,
@@ -266,7 +265,7 @@ export async function createDevServer(options: DevServerOptions = {}): Promise<D
       };
     },
     // Pages reload when the site changes, the 404 page included
-    transformHtml: (html) => injectLiveReloadScript(html, socketUrl),
+    transformHtml: injectLiveReloadScript,
   });
 
   const devServer: DevServer = {
@@ -332,9 +331,12 @@ export async function createDevServer(options: DevServerOptions = {}): Promise<D
         const requestPath = parseRequestPath(req.url);
         const requestStart = Date.now();
 
-        // Handle WebSocket upgrade path
+        // The WebSocket server takes upgrades of the live reload socket, which never get here,
+        // so a request that does is a plain HTTP one
         if (requestPath === LIVE_RELOAD_PATH) {
-          return; // Let WebSocket server handle this
+          res.writeHead(426, { 'Content-Type': 'text/plain', Upgrade: 'websocket' });
+          res.end('426 - Upgrade Required');
+          return;
         }
 
         if (requestPath === null) {
