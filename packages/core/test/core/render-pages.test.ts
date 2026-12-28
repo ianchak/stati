@@ -18,7 +18,7 @@ import {
   renderPages,
   type RenderSession,
 } from '../../src/core/render-pages.js';
-import { createMarkdownProcessor } from '../../src/core/markdown.js';
+import { clearMarkdownProcessorCache, createMarkdownProcessor } from '../../src/core/markdown.js';
 import { createTemplateEngine, type RenderResult } from '../../src/core/templates.js';
 import { loadTemplateIndex } from '../../src/core/template-index.js';
 import { StylesheetRuntime } from '../../src/css/runtime.js';
@@ -206,6 +206,33 @@ describe('render pages', () => {
       expect(existsSync(join(outDir, result.searchIndexFilename!))).toBe(true);
     });
 
+    it('cuts search sections from the source a plugin rewrote before parsing', async () => {
+      // Development keeps one processor, which another test made without this rule
+      clearMarkdownProcessorCache();
+      const result = await session([page('/post', { content: '@include\n\n## Own\n\nown text' })], {
+        config: {
+          search: { enabled: true },
+          markdown: {
+            configure: (md) => {
+              md.core.ruler.before('block', 'test_include', (state) => {
+                state.src = state.src.replace('@include', '## Included\n\nfrom the file');
+              });
+            },
+          },
+        },
+      });
+
+      const index = JSON.parse(
+        await readFile(join(outDir, result.searchIndexFilename!), 'utf8'),
+      ) as { documents: Array<{ anchor: string; content: string }> };
+      expect(index.documents.map(({ anchor, content }) => [anchor, content])).toEqual([
+        ['', ''],
+        ['included', 'from the file'],
+        ['own', 'own text'],
+      ]);
+      clearMarkdownProcessorCache();
+    });
+
     it('hashes the URL list of a listing once for all its pages', async () => {
       const result = await session([page('/')]);
       const urls = ['/blog/', '/blog/page/2/'];
@@ -361,6 +388,19 @@ describe('render pages', () => {
       expect(
         await hash({ config: { typescript: { enabled: false, autoInject: false } } }),
       ).not.toBe(base);
+    });
+
+    it('covers how heading anchor ids are worked out, unless the TOC is off', async () => {
+      const home = page('/');
+      const result = await session([home]);
+      const hash = (markdown?: { toc: boolean }) =>
+        computeRenderInputs(home, {
+          ...result,
+          config: { ...result.config, ...(markdown && { markdown }) },
+        }).hashFor(undefined);
+
+      expect(hash({ toc: true })).toBe(hash());
+      expect(hash({ toc: false })).not.toBe(hash());
     });
   });
 

@@ -48,7 +48,7 @@ Enable or disable automatic Table of Contents (TOC) extraction and heading ancho
 When enabled, Stati automatically:
 
 1. **Extracts heading data** from markdown content (levels h2-h6)
-2. **Generates unique anchor IDs** for each heading (handles duplicates: `intro`, `intro-1`, `intro-2`)
+2. **Sets an anchor ID** on each of those headings (see [Anchor IDs](#anchor-ids))
 3. **Populates `stati.page.toc`** with heading entries for use in templates
 
 ```typescript
@@ -153,7 +153,7 @@ npm install markdown-it-external-links
 | `container` | `markdown-it-container` | Custom containers |
 | `attrs` | `markdown-it-attrs` | Add attributes to elements |
 
-With `markdown.toc` on, Stati sets the `id` of every `h2` to `h6` heading itself, which replaces an `{#id}` from markdown-it-attrs on those headings.
+With `markdown.toc` on, an `h2` to `h6` heading with an `{#id}` from markdown-it-attrs keeps that id, and the table of contents and the search index link to it.
 
 For emoji shortcodes, load `markdown-it-emoji` in `configure`, because version 3 has no default export:
 
@@ -374,14 +374,15 @@ Build navigation from extracted headings:
 </nav>
 ```
 
-### Generated anchor IDs
+### Anchor IDs
 
-Stati generates URL-friendly anchor IDs from heading text:
+A heading that already has an id keeps it, whether markdown-it-attrs sets it with `{#setup}` or a plugin such as markdown-it-anchor adds it. Stati gives every other `h2` to `h6` heading a URL-friendly id made from its text, leaving out inline HTML tags:
 
 | Heading | Generated ID |
 |---------|--------------|
 | `## Getting Started` | `getting-started` |
 | `## API Reference` | `api-reference` |
 | `## What's New?` | `what-s-new` |
+| `## Using <kbd>Tab</kbd>` | `using-tab` |
 
-Headings with the same text get numbered IDs: `example`, `example-1`, `example-2`.
+Stati never generates an id that another heading has, or that the page sets itself in raw HTML or with markdown-it-attrs. It adds a number instead: `example`, `example-1`, `example-2`. Two ids you set yourself are left as written, even when they are the same.

@@ -1,10 +1,11 @@
 // markdown-it's default export is a value only; the instance type is its named `MarkdownIt` export
 import MarkdownItConstructor, { type MarkdownIt, type Token } from 'markdown-it';
+import { decodeHTMLAttribute } from 'entities';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import type { StatiConfig, TocEntry } from '../types/index.js';
-import { addBasePath, slugify } from './utils/index.js';
+import { addBasePath, findHtmlTags, getAttribute, slugify } from './utils/index.js';
 import { isDevelopment } from '../env.js';
 import { installImageRule, selectEagerImage, IMAGES_ENV_KEY } from '../images/markdown-rule.js';
 import type { PageImages } from '../images/runtime.js';
@@ -18,6 +19,24 @@ export interface MarkdownResult {
   /** Table of contents entries extracted from headings */
   toc: TocEntry[];
 }
+
+/** A TOC entry with the place of its heading in the Markdown, which the search index reads. */
+export interface TocHeading extends TocEntry {
+  /**
+   * The first line of the heading and the line after its last, counted from 0. Unset for a
+   * heading a plugin adds that isn't in the source.
+   */
+  sourceLines?: readonly [start: number, end: number];
+}
+
+/** What a parse with {@link createMarkdownProcessor}'s processor leaves in its env */
+export type MarkdownSourceEnv = {
+  /**
+   * The source the block parser read, which {@link TocHeading.sourceLines} counts. It differs
+   * from the content given when a plugin rewrites it first, as include plugins do.
+   */
+  parsedSource?: string;
+};
 
 /**
  * Cached markdown processor for dev mode to avoid re-creating on each rebuild.
@@ -103,6 +122,12 @@ export async function createMarkdownProcessor(config: StatiConfig): Promise<Mark
     config.markdown.configure(md);
   }
 
+  // Added last, so it sees the source after every rule that rewrites it ahead of the block parser
+  md.core.ruler.before('block', 'stati_parsed_source', (state) => {
+    // The first parse wins: a plugin may parse a fragment with the same env later
+    (state.env as MarkdownSourceEnv).parsedSource ??= state.src;
+  });
+
   // Cache in dev mode
   if (isDevelopment()) {
     cachedMarkdownProcessor = md;
@@ -114,7 +139,8 @@ export async function createMarkdownProcessor(config: StatiConfig): Promise<Mark
 /**
  * Extracts text content from an inline token, handling nested children.
  * Recursively processes all token types to capture text from links, images,
- * code, and other inline elements.
+ * code, and other inline elements. Inline HTML tags are markup, not text; a line break or a
+ * `<br>` counts as a space.
  *
  * @param token - The inline token to extract text from
  * @returns Plain text content
@@ -125,25 +151,69 @@ function extractTextFromToken(token: Token): string {
     return token.children.map((child) => extractTextFromToken(child)).join('');
   }
 
+  if (token.type === 'softbreak' || token.type === 'hardbreak') {
+    return ' ';
+  }
+
+  if (token.type === 'html_inline') {
+    return /^<br\b/i.test(token.content) ? ' ' : '';
+  }
+
   // For leaf tokens, return their content
   // This handles 'text', 'code_inline', and other inline token types
   return token.content || '';
 }
 
+/** Every tag name, to read the ids of raw HTML */
+const ANY_TAG = { has: () => true };
+
 /**
- * Extracts TOC entries from tokens and injects anchor IDs into heading tokens.
+ * Collects the ids the author gave: `id` attributes on tokens, as markdown-it-attrs sets them,
+ * and in raw HTML. Generated heading ids stay clear of them, wherever they are on the page.
+ *
+ * @param tokens - Tokens to read, with their children
+ * @param ids - The set to add to
+ * @returns The ids
+ */
+function collectAuthoredIds(tokens: Token[], ids = new Set<string>()): Set<string> {
+  for (const token of tokens) {
+    const id = token.attrGet('id');
+    if (id) {
+      ids.add(String(id));
+    }
+    if (token.type === 'html_block' || token.type === 'html_inline') {
+      for (const { attributes } of findHtmlTags(token.content, ANY_TAG)) {
+        const value = getAttribute(attributes, 'id')?.value;
+        if (value) {
+          // Raw HTML still contains character references. Reserve the id the browser sees.
+          ids.add(decodeHTMLAttribute(value));
+        }
+      }
+    }
+    if (token.children) {
+      collectAuthoredIds(token.children, ids);
+    }
+  }
+  return ids;
+}
+
+/**
+ * Extracts TOC entries from tokens and injects anchor IDs into heading tokens. A heading that
+ * already has an id keeps it; the others get one from their text that nothing else on the page
+ * uses.
  *
  * @param tokens - The parsed markdown tokens
  * @param tocEnabled - Whether TOC extraction is enabled
  * @returns Array of TOC entries
  */
-function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocEntry[] {
+function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocHeading[] {
   if (!tocEnabled) {
     return [];
   }
 
-  const toc: TocEntry[] = [];
-  const usedIds = new Map<string, number>();
+  const toc: TocHeading[] = [];
+  const usedIds = collectAuthoredIds(tokens);
+  const nextSuffix = new Map<string, number>();
 
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
@@ -158,26 +228,26 @@ function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocEntry
         // Get the inline token that follows (contains heading text)
         const inlineToken = tokens[i + 1];
         if (inlineToken && inlineToken.type === 'inline') {
-          const text = extractTextFromToken(inlineToken);
-          let baseId = slugify(text);
+          const text = extractTextFromToken(inlineToken).trim();
+          let id = String(token.attrGet('id') ?? '');
 
-          // Fallback for empty slugs (e.g., headings with only emojis or special characters)
-          if (!baseId) {
-            baseId = 'heading';
+          if (!id) {
+            // Fallback for empty slugs (e.g., headings with only emojis or special characters)
+            const baseId = slugify(text) || 'heading';
+            // Resume where this slug left off, skipping ids reserved by other headings or HTML.
+            let suffix = nextSuffix.get(baseId) ?? 0;
+            do {
+              id = suffix === 0 ? baseId : `${baseId}-${suffix}`;
+              suffix++;
+            } while (usedIds.has(id));
+            nextSuffix.set(baseId, suffix);
+            usedIds.add(id);
+
+            // Inject the id attribute into the heading_open token
+            token.attrSet('id', id);
           }
 
-          // Handle duplicate IDs
-          let id = baseId;
-          const count = usedIds.get(baseId) || 0;
-          if (count > 0) {
-            id = `${baseId}-${count}`;
-          }
-          usedIds.set(baseId, count + 1);
-
-          // Inject the id attribute into the heading_open token
-          token.attrSet('id', id);
-
-          toc.push({ id, text, level });
+          toc.push({ id, text, level, ...(token.map && { sourceLines: token.map }) });
         }
       }
     }
@@ -192,10 +262,15 @@ function extractAndInjectAnchors(tokens: Token[], tocEnabled: boolean): TocEntry
  *
  * @param content - The markdown content to extract TOC from
  * @param md - The configured MarkdownIt instance
- * @returns Array of TOC entries extracted from headings (levels 2-6)
+ * @param env - Receives the source the parser read, for a caller that cuts it at the headings
+ * @returns Array of TOC entries extracted from headings (levels 2-6), with their source lines
  */
-export function extractToc(content: string, md: MarkdownIt): TocEntry[] {
-  const tokens = md.parse(content, {});
+export function extractToc(
+  content: string,
+  md: MarkdownIt,
+  env: MarkdownSourceEnv = {},
+): TocHeading[] {
+  const tokens = md.parse(content, env);
   return extractAndInjectAnchors(tokens, true);
 }
 
@@ -255,8 +330,12 @@ export function renderMarkdown(
   // Parse content into tokens
   const tokens = md.parse(content, env);
 
-  // Extract TOC and inject anchor IDs
-  const toc = extractAndInjectAnchors(tokens, tocEnabled);
+  // Extract TOC and inject anchor IDs; templates get the entries without their source lines
+  const toc = extractAndInjectAnchors(tokens, tocEnabled).map(({ id, text, level }) => ({
+    id,
+    text,
+    level,
+  }));
 
   if (options.images) {
     options.images.eagerToken = selectEagerImage(tokens);

@@ -28,7 +28,7 @@ import {
   type SummaryHasher,
 } from './collections.js';
 import { describeSharedOutputFiles } from './expand.js';
-import { extractToc, renderMarkdown } from './markdown.js';
+import { extractToc, renderMarkdown, type MarkdownSourceEnv } from './markdown.js';
 import { renderPage, type createTemplateEngine, type RenderResult } from './templates.js';
 import type { TemplateIndex } from './template-index.js';
 import { BasePathLinkReport } from './base-path-links.js';
@@ -68,6 +68,9 @@ import type {
   StatiConfig,
   TocEntry,
 } from '../types/index.js';
+
+/** Raised when a change to the rules gives a heading another anchor id */
+const HEADING_ANCHOR_VERSION = 2;
 
 /** The build-wide values pages render with, which {@link prepareRenderSession} completes */
 export interface RenderSessionOptions {
@@ -171,11 +174,12 @@ async function writeSearchIndexBeforeRendering(
   const searchablePages: SearchablePageData[] = pages
     .filter((page) => !isGeneratedPageExcludedFromSearch(page))
     .sort(byUrl)
-    .map((page) => ({
-      page,
-      toc: tocEnabled ? extractToc(page.content, md) : [],
-      markdownContent: page.content,
-    }));
+    .map((page) => {
+      const env: MarkdownSourceEnv = {};
+      const toc = tocEnabled ? extractToc(page.content, md, env) : [];
+      // The sections are cut at the headings' lines, which count the source the parser read
+      return { page, toc, markdownContent: env.parsedSource ?? page.content };
+    });
   const basePath = getBasePath(config.site.baseUrl);
   const index = generateSearchIndex(searchablePages, config.search, logger, basePath);
 
@@ -338,6 +342,9 @@ export function computeRenderInputs(page: PageModel, session: RenderSession): Pa
     // Omitted without one, so the hash matches builds from before Stati linked them
     ...(bundleStylesheetPaths.length > 0 && { bundleStylesheetPaths }),
     ...(searchIndexPath && { searchIndexPath }),
+    // How heading anchor ids are worked out, so pages cached with ids from the rules before are
+    // rebuilt and match the anchors in the search index
+    ...(config.markdown?.toc !== false && { headingAnchors: HEADING_ANCHOR_VERSION }),
     // Omitted without a base path, so the hash matches builds from before Stati supported one
     ...(basePath && { basePath }),
     // What stati.page.readingTime shows, which a new reading speed changes without a file change

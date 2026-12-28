@@ -139,8 +139,11 @@ Plugins are explicitly configured/installed, not assumed built-ins.
 TOC extraction is on by default:
 
 - Headings `h2` through `h6` get entries; `h1` is omitted.
-- Entries are `{ id, text, level }`.
-- Duplicate heading anchors gain `-1`, `-2`, etc.
+- Entries are `{ id, text, level }`; `text` leaves out inline HTML tags.
+- A heading that already has an id (markdown-it-attrs `{#setup}`) keeps it.
+- Generated anchors never repeat an id of another heading, raw HTML or
+  markdown-it-attrs: they gain `-1`, `-2`, etc.
+- Search sections use the same headings and ids.
 - Empty/special-character-only heading IDs use a fallback.
 - `markdown: { toc: false }` disables the built-in TOC/anchor behavior.
 
