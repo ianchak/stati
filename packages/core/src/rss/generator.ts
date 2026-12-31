@@ -17,6 +17,7 @@ import {
   isNotFoundPage,
   isPathWithinDirectory,
   isVirtualPage,
+  parseDateValue,
   removeInvalidXmlChars,
   resolveAbsoluteUrl,
   resolveSrcDir,
@@ -75,28 +76,6 @@ interface ItemContext {
  */
 function formatRSSDate(date: Date): string {
   return date.toUTCString();
-}
-
-/**
- * Converts a date string or Date object to RFC 822 format
- * @param dateInput - Date string or Date object
- * @returns RFC 822 formatted date string or undefined if invalid
- */
-function parseAndFormatDate(dateInput: Date | string | undefined): string | undefined {
-  if (!dateInput) return undefined;
-
-  let date: Date;
-  if (typeof dateInput === 'string') {
-    date = new Date(dateInput);
-  } else {
-    date = dateInput;
-  }
-
-  if (isNaN(date.getTime())) {
-    return undefined;
-  }
-
-  return formatRSSDate(date);
 }
 
 /**
@@ -403,11 +382,10 @@ function buildItem(page: PageModel, context: ItemContext): string[] | undefined 
 
   // Pub date
   const pubDate = itemMapping.pubDate
-    ? getFieldValue<Date | string>(page, itemMapping.pubDate, undefined, logger)
+    ? parseDateValue(getFieldValue<unknown>(page, itemMapping.pubDate, undefined, logger))
     : getPagePublishedDate(page);
-  const formattedPubDate = parseAndFormatDate(pubDate);
-  if (formattedPubDate) {
-    lines.push(`      <pubDate>${formattedPubDate}</pubDate>`);
+  if (pubDate) {
+    lines.push(`      <pubDate>${formatRSSDate(pubDate)}</pubDate>`);
   }
 
   // Author

@@ -829,7 +829,11 @@ describe('RSS Feed Generation', () => {
           slug: 'mapped',
           url: '/mapped',
           content: '<p>Content</p>',
-          frontMatter: { title: 'Mapped', publishedAt: '2025-01-01', releasedOn: '2025-04-02' },
+          frontMatter: {
+            title: 'Mapped',
+            publishedAt: '2025-01-01',
+            releasedOn: '2025-04-02T10:30',
+          },
           sourcePath: 'site/mapped.md',
         },
         {
@@ -847,9 +851,29 @@ describe('RSS Feed Generation', () => {
         .slice(1)
         .map((item) => item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1]);
 
-      expect(pubDates[0]).toMatch(/02 Apr 2025/);
+      expect(pubDates[0]).toBe('Wed, 02 Apr 2025 10:30:00 GMT');
       // An invalid mapped value omits pubDate instead of falling back to publishedAt
       expect(pubDates[1]).toBeUndefined();
+    });
+
+    it.each([2025, 'tbd 2025'])(
+      'keeps the item but omits an invalid mapped pubDate of %j',
+      (value) => {
+        const page = samplePages[0]!;
+        page.frontMatter.releasedOn = value;
+        baseFeedConfig.itemMapping = { pubDate: 'releasedOn' };
+
+        const { xml } = generateRSSFeed([page], baseConfig, baseFeedConfig);
+        expect(xml).toContain('<item>');
+        expect(xml.split('<item>')[1]).not.toContain('<pubDate>');
+      },
+    );
+
+    it('accepts a Date returned by a pubDate mapping function', () => {
+      baseFeedConfig.itemMapping = { pubDate: () => new Date('2025-04-02T10:30:00+02:00') };
+
+      const { xml } = generateRSSFeed([samplePages[0]!], baseConfig, baseFeedConfig);
+      expect(xml).toContain('<pubDate>Wed, 02 Apr 2025 08:30:00 GMT</pubDate>');
     });
 
     it('should read published and createdAt for pubDate and sorting', () => {
