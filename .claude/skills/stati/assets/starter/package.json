@@ -8,8 +8,8 @@
     "preview": "stati preview"
   },
   "dependencies": {
-    "@stati/core": "^2.10.0",
-    "@stati/cli": "^2.4.1"
+    "@stati/core": "^2.11.22",
+    "@stati/cli": "^2.4.6"
   },
   "engines": {
     "node": "^22.20.0 || >=24"
