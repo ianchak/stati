@@ -11,6 +11,7 @@ import type { Logger } from '../types/logging.js';
 import {
   compileUrlPatterns,
   createFallbackLogger,
+  describeDateValue,
   escapeHtml,
   getPagePublishedDate,
   isDraftPage,
@@ -381,11 +382,18 @@ function buildItem(page: PageModel, context: ItemContext): string[] | undefined 
   }
 
   // Pub date
-  const pubDate = itemMapping.pubDate
-    ? parseDateValue(getFieldValue<unknown>(page, itemMapping.pubDate, undefined, logger))
-    : getPagePublishedDate(page);
+  const mappedDate = getFieldValue<unknown>(page, itemMapping.pubDate, undefined, logger);
+  const pubDate = itemMapping.pubDate ? parseDateValue(mappedDate) : getPagePublishedDate(page);
   if (pubDate) {
     lines.push(`      <pubDate>${formatRSSDate(pubDate)}</pubDate>`);
+  } else if (
+    mappedDate !== undefined &&
+    mappedDate !== null &&
+    (typeof mappedDate !== 'string' || mappedDate.trim())
+  ) {
+    logger.warning(
+      `RSS feed '${feedConfig.filename}': ignoring invalid pubDate for page ${page.slug}: ${describeDateValue(mappedDate)}`,
+    );
   }
 
   // Author

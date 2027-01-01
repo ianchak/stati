@@ -1152,6 +1152,32 @@ describe('RSS Feed Generation', () => {
       return items.find((candidate) => candidate.includes(`<title>${title}</title>`)) ?? '';
     }
 
+    it('warns with the feed, page and rejected mapped pubDate', () => {
+      baseFeedConfig.itemMapping = { pubDate: () => 'Wed, 02 Apr 2025 10:30:00 GMT' };
+
+      const result = generateRSSFeed([samplePages[0]!], baseConfig, baseFeedConfig, logger);
+
+      expect(result.itemCount).toBe(1);
+      expect(item(result.xml, 'First Post')).not.toContain('<pubDate>');
+      expect(logger.warning).toHaveBeenCalledWith(
+        `RSS feed 'feed.xml': ignoring invalid pubDate for page post-1: "Wed, 02 Apr 2025 10:30:00 GMT"`,
+      );
+    });
+
+    it.each([undefined, null, '', '  '])(
+      'silently skips an empty mapped pubDate of %j',
+      (value) => {
+        baseFeedConfig.itemMapping = { pubDate: 'releasedOn' };
+        const page = { ...samplePages[0]!, frontMatter: { title: 'Post', releasedOn: value } };
+
+        const result = generateRSSFeed([page], baseConfig, baseFeedConfig, logger);
+
+        expect(result.itemCount).toBe(1);
+        expect(item(result.xml, 'Post')).not.toContain('<pubDate>');
+        expect(logger.warning).not.toHaveBeenCalled();
+      },
+    );
+
     it('should skip an item whose link callback throws and name the page', () => {
       baseFeedConfig.itemMapping = {
         link: (page) => {
