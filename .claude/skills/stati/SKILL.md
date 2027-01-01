@@ -35,8 +35,11 @@ Read the other references that match the work; do not load everything by default
    installed version's runtime/types over a newer documentation example.
 2. **Clarify material decisions.** For a new site, establish purpose, content
    structure, branding, styling choice, TypeScript/JavaScript preference, and
-   deployment domain/path. Preserve existing choices. Ask about ambiguities that
-   would substantially change the implementation; do not silently add a framework.
+   deployment domain/path. Scaffold it with `create-stati` and the flags that skip
+   every prompt, as described in
+   [Start a site](./references/workflow.md#start-a-site). Preserve existing choices.
+   Ask about ambiguities that would substantially change the implementation; do not
+   silently add a framework.
 3. **Choose the smallest Stati-native solution.** Markdown is the page source;
    Eta layouts render pages and share one shell through `stati.layout()`;
    templates in `site/partials/` are reusable components included with
