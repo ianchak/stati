@@ -2,7 +2,7 @@
 /**
  * Hero Section (Homepage)
  *
- * Positioning headline, lede, the copyable install command, honest specs,
+ * Positioning headline, lede, the two copyable ways to start, honest specs,
  * and a real stati.config.ts. Content lives in index.md front matter.
  */
 
@@ -21,10 +21,10 @@ const hero = stati.page.hero;
             <p class="reveal max-w-[34rem] text-lg leading-8 text-muted" style="--delay: 80ms"><%= hero.lede %></p>
 
             <div class="reveal mt-9 max-w-md" style="--delay: 160ms">
-                <%~ stati.include('../components/commandLine', { id: 'hero-command', command: hero.command }) %>
+                <%~ stati.include('../components/commandLine', { id: 'hero-command', label: 'Ways to start', commands: hero.commands }) %>
             </div>
 
-            <div class="reveal mt-5 flex flex-wrap items-center gap-3" style="--delay: 220ms">
+            <div class="reveal mt-6 flex flex-wrap items-center gap-3" style="--delay: 220ms">
                 <a href="/getting-started/quick-start" class="btn btn-secondary">
                     Read the quick start
                     <%~ stati.include('../components/icon', { name: 'arrow-right', size: 'sm' }) %>

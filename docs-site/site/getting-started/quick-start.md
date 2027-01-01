@@ -18,6 +18,22 @@ npm run dev
 
 Press Enter to accept each default; the scaffolder installs dependencies for you. The defaults also install the Stati agent skill in `.claude/skills/stati/`, which needs network access. `npm run dev` then serves the site at [http://localhost:3000](http://localhost:3000) and reloads the browser whenever you make changes. The steps below explain each command.
 
+## Start with a coding agent
+
+You can also have a coding agent, such as Claude Code, GitHub Copilot, Codex or Cursor, create the site. In the folder where you keep your projects, install the Stati skill:
+
+```bash
+npx skills add ianchak/stati
+```
+
+The command asks which agents to install it for. Then open your agent in that folder and describe the site:
+
+```text
+Build a film photography blog with tags and RSS using Stati.
+```
+
+The skill teaches the agent to scaffold the site with `create-stati`, which puts it in a new subfolder, and to write its content, templates and configuration. Add `-g` to the install command to use the skill in every folder. For a site you already have, see [Add or update the skill](/cli/scaffolder#add-or-update-the-skill-in-an-existing-site).
+
 ## Prerequisites
 
 - Node.js 22.20 or later on the 22.x line, or 24 and later
