@@ -2,22 +2,39 @@
 /**
  * Command Line Component
  *
- * The install command as a copyable line: prompt, command, copy button.
+ * The ways to start as one framed list: each row has a label, a copyable
+ * command and a Copy button. Rows look the same, so no command leads.
  *
  * Props:
- *   - id (required): Unique id for the command text
- *   - command (required): The shell command
+ *   - id (required): Prefix for the command ids, which the copy buttons use
+ *   - label (required): Accessible name of the list
+ *   - commands (required): Array of { label, command, href? }; href links the label
  *   - class (optional): Extra classes
  *
  * Usage:
- *   <%~ stati.include('partials/components/commandLine', { id: 'hero-command', command: 'npx create-stati' }) %>
+ *   <%~ stati.include('partials/components/commandLine', { id: 'hero-command', label: 'Ways to start', commands: [{ label: 'Build it yourself', command: 'npx create-stati' }] }) %>
  */
+
+const { id, label, commands } = stati.props;
 %>
-<div class="<%= stati.propValue('ticks flex items-center gap-3 rounded-lg border border-line-strong bg-raised py-2 pl-4 pr-2 font-mono text-[15px]', stati.props.class) %>">
-    <span class="select-none text-faint" aria-hidden="true">$</span>
-    <code id="<%= stati.props.id %>" class="flex-1 truncate text-ink"><%= stati.props.command %></code>
-    <button type="button" class="btn btn-primary px-3 py-1.5" data-copy-target="<%= stati.props.id %>" aria-label="<%= `Copy command: ${stati.props.command}` %>">
-        <%~ stati.include('./icon', { name: 'copy', size: 'sm' }) %>
-        <span data-copy-label>Copy</span>
-    </button>
-</div>
+<ul class="<%= stati.propValue('ticks divide-y divide-line rounded-lg border border-line-strong bg-raised', stati.props.class) %>" aria-label="<%= label %>">
+    <% commands.forEach((item, i) => { %>
+    <li class="flex items-center gap-2 py-2.5 pl-3 pr-2 sm:gap-3 sm:pl-4">
+        <div class="min-w-0 flex-1">
+            <% if (item.href) { %>
+            <a href="<%= item.href %>" class="inline-flex items-center gap-1 text-[13px] font-medium leading-5 text-accent-ink hover:underline hover:underline-offset-4"><%= item.label %><%~ stati.include('./icon', { name: 'arrow-right', size: 'xs' }) %></a>
+            <% } else { %>
+            <p class="text-[13px] leading-5 text-muted"><%= item.label %></p>
+            <% } %>
+            <div class="mt-0.5 flex gap-1.5 font-mono text-[13px] leading-6 sm:gap-3 sm:text-[15px]">
+                <span class="select-none text-faint" aria-hidden="true">$</span>
+                <code id="<%= `${id}-${i}` %>" class="truncate text-ink"><%= item.command %></code>
+            </div>
+        </div>
+        <button type="button" class="btn btn-primary shrink-0 px-2.5 py-1.5 sm:px-3" data-copy-target="<%= `${id}-${i}` %>" aria-label="<%= `Copy command: ${item.command}` %>">
+            <%~ stati.include('./icon', { name: 'copy', size: 'sm', class: 'hidden sm:block' }) %>
+            <span data-copy-label>Copy</span>
+        </button>
+    </li>
+    <% }) %>
+</ul>
