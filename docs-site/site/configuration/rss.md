@@ -250,6 +250,8 @@ Map to different front matter fields:
 }
 ```
 
+A custom `pubDate` mapping accepts a valid `Date` or an ISO 8601 string. Stati treats times without a time zone as UTC. If the mapped value is missing or invalid, the item stays in the feed without a `pubDate`. Stati skips the default date fields when you supply a mapping.
+
 ### Field mapping functions
 
 Use functions for custom transformations:
