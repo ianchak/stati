@@ -1,5 +1,11 @@
 # @stati/core
 
+## 2.11.22
+
+### Patch Changes
+
+- da36a1a: Parse custom RSS `pubDate` mappings with the same date rules as front matter. Times without a time zone now use UTC. Non-ISO strings are no longer accepted. Invalid values trigger a warning and leave the item in the feed without a publication date.
+
 ## 2.11.21
 
 ### Patch Changes
