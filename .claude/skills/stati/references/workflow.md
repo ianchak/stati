@@ -8,43 +8,89 @@ OIDC). Stati packages themselves need Node 22.20+ or 24+.
 Consumer projects should also honor the installed package's engines and
 lockfile.
 
-For a fresh project:
+### Scaffold without prompts
+
+Agents usually can't answer prompts, and `create-stati` exits with an error and
+creates nothing when it can't ask. Pass the name, `--template`, `--styling`,
+`--no-git` and `--no-install`; leaving out any of them brings back a prompt:
 
 ```sh
-npx create-stati my-site --template blank --styling css
-cd my-site
-npm run dev
+npx --yes create-stati my-site --template blank --styling css --no-git --no-install
 ```
 
-TypeScript + styling:
+There is no `--git`, `--install` or `--yes` scaffolder flag, and unknown flags are
+ignored without a warning. In this mode the project uses TypeScript and gets no
+image tools and no agent skill unless a flag says otherwise.
+
+Then do what the two `--no-` flags skipped, in the new folder:
+
+1. Install with the user's package manager, for example `npm install`.
+2. Unless the folder is already inside a Git repository, run `git init`. `--no-git`
+   also skips `.gitignore`, so write one before the first commit, with at least
+   `node_modules/`, `dist/`, `.stati/` and `.env*`, plus `public/styles.css` for
+   Sass (it is compiled from `src/styles.scss`).
+3. Run `npm run build`, and `npm run typecheck` in a TypeScript project, before
+   changing anything, so you know the scaffold works.
+4. Set `site.title` and `site.baseUrl` in the config and replace the sample content.
+   `https://example.com` is a placeholder that ends up in canonical URLs, feeds and
+   the sitemap.
+5. Start `npm run dev` as a background process; it does not exit.
+
+### Choose the setup
+
+Take the template closest to the request instead of building its features on blank:
+
+| The user wants                                            | Flags                                     |
+| --------------------------------------------------------- | ----------------------------------------- |
+| A landing page, portfolio, small site or own design       | `--template blank`                        |
+| A blog: posts, tags, archive, RSS                         | `--template blog`                         |
+| Documentation or a manual: sidebar, search, TOC           | `--template docs`                         |
+| A news site or magazine: sections, authors, feeds, search | `--template news`                         |
+| No styling preference                                     | `--styling css`                           |
+| Sass or Tailwind CSS                                      | `--styling sass` or `--styling tailwind`  |
+| JavaScript instead of TypeScript                          | `--no-typescript`                         |
+| Responsive images and link preview cards                  | `--images`                                |
+| The Stati skill kept with the site's repository           | `--agent-skill` or `--agent-skill=agents` |
+
+Every template works with every styling option. For example, a Tailwind blog with
+image tools that carries the skill for Claude Code:
 
 ```sh
-npx create-stati my-site --template blank --styling tailwind --typescript
+npx --yes create-stati my-blog --template blog --styling tailwind --images --agent-skill --no-git --no-install
 ```
 
-Recognized scaffolder flags:
+### Choose the folder
 
-| Flag                                     | Meaning                                            |
-| ---------------------------------------- | -------------------------------------------------- |
-| `--template blank\|blog\|docs\|news`     | Minimal starter, a blog, a docs or a news site     |
-| `--styling css\|sass\|tailwind`          | Styling installer choice                           |
-| `--typescript`, `--ts`                   | TS config/client scaffold and typecheck tooling    |
-| `--no-typescript`, `--no-ts`             | JavaScript scaffold (newer versions default to TS) |
-| `--no-git`                               | Skip Git initialization                            |
-| `--no-install`                           | Skip dependency installation                       |
-| `--package-manager npm\|yarn\|pnpm\|bun` | Choose installer                                   |
-| `--help`, `-h`                           | Discover installed CLI behavior                    |
+The scaffolder creates a new folder and refuses one that exists, `.` included, even
+when it is empty.
 
-The CLI accepts `--flag=value` as well as value arguments for relevant options.
-Use `npm create stati ...` as an alternative; use npm's `--` separator when
-forwarding flags through npm create/run. Prefer the project's selected package
-manager; examples here use npm.
+- **Empty current folder that should be the site itself:** scaffold into a temporary
+  name inside it, move everything up, hidden files included, remove the empty
+  folder, and set `name` in `package.json`. Do this before installing. Leave out
+  `--agent-skill` when the skill is already in the current folder.
+- **Existing repository:** scaffold into a subfolder and do not run `git init` there.
+- **Existing Stati site:** do not scaffold. Work with its config and scripts, and
+  never replace its package manifest.
 
-Do not scaffold over an existing project or replace its package manifest.
-Scaffolding can prompt, install dependencies, and initialize Git by default.
-In automation, use explicit options and `--no-install`/`--no-git` where required
-by the user's intent. Template names vary by version: check `--help` before
-passing `--template blog`, `docs` or `news` to an older scaffolder.
+### Scaffolder flags
+
+| Flag                                     | Meaning                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------- |
+| `--template blank\|blog\|docs\|news`     | Starter template                                                          |
+| `--styling css\|sass\|tailwind`          | Styling installer choice                                                  |
+| `--typescript`, `--ts`                   | TS config, client bundle and typecheck script (default)                   |
+| `--no-typescript`, `--no-ts`             | JavaScript scaffold                                                       |
+| `--images`, `--no-images`                | `@stati/images` with `images.responsive` and `images.og` on (default off) |
+| `--agent-skill [claude\|agents]`         | Skill in `.claude/skills/` (default) or `.agents/skills/`; needs network  |
+| `--no-agent-skill`                       | Skip the skill prompt                                                     |
+| `--no-git`                               | Skip `git init` and `.gitignore`                                          |
+| `--no-install`                           | Skip dependency installation                                              |
+| `--package-manager npm\|yarn\|pnpm\|bun` | Installer to use, when the scaffolder installs                            |
+| `--help`, `-h`                           | Show the installed version's options                                      |
+
+Values work as `--flag=value` or `--flag value`. `npm create stati` needs npm's `--`
+before the flags. Template names and flags vary by version: check `--help` before
+using one with an older scaffolder.
 
 Typical site:
 
