@@ -119,7 +119,9 @@ function describeBaseBehavior(
           socket.addEventListener('error', () => reject(new Error('The socket did not open')));
         });
         socket.close();
-        expect((await get(port, '/sub/')).body).toContain(`ws://localhost:${port}/__ws`);
+        // The page's script adds no base path to the socket's path
+        const page = (await get(port, '/sub/')).body;
+        expect(page).toContain("window.location.host + '/__ws'");
       },
     );
 

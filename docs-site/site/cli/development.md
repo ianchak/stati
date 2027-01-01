@@ -35,6 +35,8 @@ When a file is added, changed or deleted, Stati:
 - Logs each changed file, for example `▸ site/blog/post.md rebuilt` followed by `Done in 95ms`.
 - Reloads connected browsers once the rebuild succeeds. A failed rebuild reloads nothing; see [Browser feedback](#browser-feedback).
 
+Each page connects to the live reload socket on the host and port you opened it on, so live reload also works from another device (`--host 0.0.0.0`) or through a hostname. If you stop the server, open pages wait for it and reload once it is back.
+
 ## Template changes and cache invalidation
 
 Each page's cache entry records the templates it rendered and the template names it looked up, so a template change rebuilds only the pages it affects:
