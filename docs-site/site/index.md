@@ -29,7 +29,13 @@ seo:
 hero:
   title: 'Lightweight static sites. Everything built in.'
   lede: 'Stati is a TypeScript-first static site generator. Write Markdown and Eta templates, and get typed config, client bundles, search, feeds, SEO and incremental rebuilds without assembling a plugin stack.'
-  command: 'npx create-stati'
+  commands:
+    - label: 'Build it yourself'
+      href: '/getting-started/quick-start#the-short-version'
+      command: 'npx create-stati'
+    - label: 'Have your coding agent build it'
+      href: '/getting-started/quick-start#start-with-a-coding-agent'
+      command: 'npx skills add ianchak/stati'
   specs:
     - 'No client runtime'
     - 'Node 22.20+ or 24+'
