@@ -1,5 +1,11 @@
 # @stati/cli
 
+## 2.4.7
+
+### Patch Changes
+
+- 4a2ad42: Require `@stati/core` ^2.11.22.
+
 ## 2.4.6
 
 ### Patch Changes

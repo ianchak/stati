@@ -1,5 +1,11 @@
 # create-stati
 
+## 2.7.8
+
+### Patch Changes
+
+- 4a2ad42: New sites start on `@stati/cli` ^2.4.6 and `@stati/core` ^2.11.22, and the image tools option adds `@stati/images` ^1.1.5.
+
 ## 2.7.7
 
 ### Patch Changes
