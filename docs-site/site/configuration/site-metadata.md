@@ -38,7 +38,7 @@ The site's title, as `stati.site.title` in templates. Stati's SEO tags use it as
 
 #### `baseUrl` (required)
 
-Base URL for the site, used for absolute URL generation, sitemaps, and canonical links.
+Base URL for the site, used for absolute URL generation, sitemaps, and canonical links. It must be an absolute `http` or `https` URL. Without one, Stati uses `http://localhost:3000`, and `stati build` warns.
 
 ```javascript
 export default defineConfig({

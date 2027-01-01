@@ -52,8 +52,13 @@ feature blocks apply their own defaults at use time; do not assume `loadConfig`
 returns a fully expanded configuration object.
 
 Missing config uses defaults. Ordinary import/compilation errors currently log
-and fall back to defaults; ISG validation errors are rethrown. Treat unexpected
-default title/domain/output or configuration errors as failed validation.
+and fall back to defaults. Validation errors stop the build: unknown options or
+wrong types in `site`, `sitemap`, `robots`, `rss`, `search`, `seo`, `isg`,
+`typescript`, `collections`, `hooks`, `css`, `images` and `readingTime`, a
+`site.baseUrl` that is not an absolute `http(s)` URL, and a config that exports a
+function. `sitemap`, `robots`, `rss`, `search` and `typescript` take an object or
+`false`, never `true`. `site` accepts your own values, such as `site.author`.
+Treat unexpected default title/domain/output as failed validation.
 Config caching uses path, mtime and environment; `clearConfigCache()` is a public programmatic
 escape hatch, not an author requirement for every build.
 

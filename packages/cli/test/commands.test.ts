@@ -61,6 +61,16 @@ describe('stati commands', () => {
     expect(errors).toContain('Did you mean build?');
   });
 
+  it('fails on a flag it does not know, without building', async () => {
+    mocks.build.mockClear();
+
+    const { exitCode, errors } = await runCli(['build', '--focre']);
+
+    expect(exitCode).toBe(1);
+    expect(errors).toContain('Unknown argument: focre');
+    expect(mocks.build).not.toHaveBeenCalled();
+  });
+
   it('fails without a command', async () => {
     const { exitCode, errors } = await runCli([]);
 
@@ -97,13 +107,14 @@ describe('stati commands', () => {
     expect(mocks.build.mock.calls[0]?.[0]).not.toHaveProperty('tailwind');
   });
 
-  it('builds with the config in the current directory, ignoring --config', async () => {
-    mocks.build.mockResolvedValue({});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
+  it('fails on --config rather than building with the config in the current directory', async () => {
+    mocks.build.mockClear();
 
-    await runCli(['build', '--config', 'other/stati.config.js']);
+    const { exitCode, errors } = await runCli(['build', '--config', 'other/stati.config.js']);
 
-    expect(mocks.build.mock.calls[0]?.[0]).not.toHaveProperty('configPath');
+    expect(exitCode).toBe(1);
+    expect(errors).toContain('Unknown argument: config');
+    expect(mocks.build).not.toHaveBeenCalled();
   });
 
   it('fails a build given only one of the Tailwind files', async () => {

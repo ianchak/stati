@@ -14,7 +14,7 @@ import type {
   TocEntry,
 } from '../../src/types/index.js';
 import type { Eta } from 'eta';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 // Create hoisted mocks
 const { MockEta, mockIsDevelopment, mockIsProduction } = vi.hoisted(() => ({
@@ -121,7 +121,7 @@ describe('templates.ts', () => {
       const eta = createTemplateEngine(mockConfig);
 
       expect(MockEta).toHaveBeenCalledWith({
-        views: join(mockProjectRoot, 'src'),
+        views: resolve(mockProjectRoot, 'src'),
         cache: true,
         cacheFilepaths: true,
         varName: 'stati',
