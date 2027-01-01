@@ -30,14 +30,14 @@
   ],
   "stati": {
     "engine": "stati",
-    "version": "2.8.0"
+    "version": "2.11.22"
   },
   "author": "",
   "license": "MIT",
   "devDependencies": {
-    "@stati/cli": "2.4.1",
-    "@stati/core": "2.10.0",
-    "@stati/images": "1.1.1",
+    "@stati/cli": "2.4.6",
+    "@stati/core": "2.11.22",
+    "@stati/images": "1.1.5",
     "@tailwindcss/cli": "4.3.3",
     "@tailwindcss/typography": "0.5.20",
     "@types/prismjs": "1.26.6",
